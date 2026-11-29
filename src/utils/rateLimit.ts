@@ -48,6 +48,12 @@ export async function checkRateLimits(
 }
 
 export function getClientIp(req: Request): string {
+  // Sur Vercel, ces en-têtes sont posés par la plateforme (non falsifiables
+  // par le client) ; x-forwarded-for n'est qu'un dernier recours.
+  const vercel = req.headers.get("x-vercel-forwarded-for")
+  if (vercel) return vercel.split(",")[0].trim()
+  const realIp = req.headers.get("x-real-ip")
+  if (realIp) return realIp.trim()
   const forwarded = req.headers.get("x-forwarded-for")
   if (forwarded) return forwarded.split(",")[0].trim()
   return "unknown"

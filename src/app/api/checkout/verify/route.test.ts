@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { fetchWompiTransaction, sandboxPaymentsBlocked, finalizeVentaPayment } = vi.hoisted(() => ({
+const { fetchWompiTransaction, sandboxPaymentsBlocked, finalizeVentaPayment, checkRateLimit } = vi.hoisted(() => ({
   fetchWompiTransaction: vi.fn(),
   sandboxPaymentsBlocked: vi.fn(),
   finalizeVentaPayment: vi.fn(),
+  checkRateLimit: vi.fn(),
 }))
 
 vi.mock("@/services/supabase", () => ({ getSupabase: () => ({}) }))
+vi.mock("@/utils/rateLimit", () => ({ checkRateLimit, getClientIp: () => "1.2.3.4" }))
 vi.mock("@/services/wompi", () => ({
   fetchWompiTransaction,
   sandboxPaymentsBlocked,
@@ -29,6 +31,7 @@ async function json(res: Response) {
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   sandboxPaymentsBlocked.mockReturnValue(false)
+  checkRateLimit.mockResolvedValue(true)
   fetchWompiTransaction.mockResolvedValue(tx)
   finalizeVentaPayment.mockResolvedValue({ ok: true, activationCode: "VIVA-ABCDEFGH" })
 })
@@ -41,6 +44,14 @@ describe("/api/checkout/verify", () => {
   it("requires both the venta and the transaction id", async () => {
     expect(await json(await verify({ ventaId: "venta-1" }))).toMatchObject({ ok: false, error: "MISSING_PARAMS" })
     expect(await json(await verify({ transactionId: "tx-1" }))).toMatchObject({ ok: false, error: "MISSING_PARAMS" })
+    expect(fetchWompiTransaction).not.toHaveBeenCalled()
+  })
+
+  it("answers 429 and never calls Wompi when the IP is rate limited", async () => {
+    checkRateLimit.mockResolvedValue(false)
+    const res = await verify({ ventaId: "venta-1", transactionId: "tx-1" })
+    expect(res.status).toBe(429)
+    expect(await json(res)).toMatchObject({ ok: false, error: "TOO_MANY_ATTEMPTS" })
     expect(fetchWompiTransaction).not.toHaveBeenCalled()
   })
 

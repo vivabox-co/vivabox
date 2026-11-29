@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getSupabase } from "@/services/supabase"
 import { fetchWompiTransaction, getWompiPublicKey, sandboxPaymentsBlocked } from "@/services/wompi"
 import { finalizeVentaPayment } from "@/features/checkout/finalizeVentaPayment"
+import { checkRateLimit, getClientIp } from "@/utils/rateLimit"
 
 // Appelée depuis l'écran de retour après le Widget Wompi — informative pour
 // l'utilisateur (feedback rapide), jamais la source de vérité du paiement
@@ -10,6 +11,13 @@ import { finalizeVentaPayment } from "@/features/checkout/finalizeVentaPayment"
 // vérifier auprès de Wompi et, si besoin, finalise elle-même en secours).
 export async function POST(req: Request) {
   try {
+    // Chaque appel interroge l'API Wompi : on borne par IP pour qu'on ne
+    // puisse pas s'en servir comme relais ni saturer notre quota.
+    const allowed = await checkRateLimit(getSupabase(), `ip:${getClientIp(req)}`, "checkout_verify", 30, 15)
+    if (!allowed) {
+      return NextResponse.json({ ok: false, error: "TOO_MANY_ATTEMPTS" }, { status: 429 })
+    }
+
     const body = await req.json()
     const { ventaId, transactionId } = body
 

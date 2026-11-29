@@ -1,6 +1,31 @@
 import type { NextConfig } from "next";
 
+// CSP complète en mode Report-Only : le navigateur journalise (console) ce
+// qu'il bloquerait, sans rien casser (GTM, Wompi, tuiles de carte...). Une
+// fois le site parcouru (dont un paiement Wompi de test et le bandeau de
+// consentement) sans violation, passer la clé à "Content-Security-Policy" en
+// fusionnant avec la CSP minimale enforcée plus bas. 'unsafe-inline' reste
+// nécessaire sans nonces (scripts inline Next/GTM) — voir
+// node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md.
+const contentSecurityPolicyReportOnly = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://checkout.wompi.co",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com https://tiles.stadiamaps.com https://www.googletagmanager.com https://*.google-analytics.com https://*.wompi.co",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.wompi.co https://tiles.stadiamaps.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
+  "frame-src 'self' https://checkout.wompi.co https://*.wompi.co https://www.googletagmanager.com",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ")
+
 const nextConfig: NextConfig = {
+  // Ne pas annoncer le framework.
+  poweredByHeader: false,
   images: {
     remotePatterns: [
       {
@@ -27,7 +52,9 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicyReportOnly },
         ],
       },
       // 3D box files (not fingerprinted): cache for a day so the prefetch is reused on click and on return visits.

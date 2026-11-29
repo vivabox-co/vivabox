@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server"
 import { getSupabase } from "@/services/supabase"
 import { computeIntegritySignature, getWompiPublicKey, sandboxPaymentsBlocked } from "@/services/wompi"
+import { checkRateLimit, getClientIp } from "@/utils/rateLimit"
 
 const RESERVATION_TTL_MS = 30 * 60 * 1000 // 30 min
 
 export async function POST(req: Request) {
   try {
+    // Chaque appel signe un montant : on borne par IP (un acheteur réel en
+    // fait très peu) pour éviter le martèlement de la base et de la signature.
+    const allowed = await checkRateLimit(getSupabase(), `ip:${getClientIp(req)}`, "checkout_pay", 30, 15)
+    if (!allowed) {
+      return NextResponse.json({ ok: false, error: "TOO_MANY_ATTEMPTS" }, { status: 429 })
+    }
+
     const body = await req.json()
     const { ventaId } = body
 
