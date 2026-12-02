@@ -716,3 +716,11 @@ create index if not exists security_events_created_at_idx on security_events (cr
 alter table security_events enable row level security;
 
 grant select, insert on security_events to service_role;
+
+-- Códigos de prueba del equipo (recorrer la app beneficiaria de A a Z). Se
+-- reinician desde vivabox-operativo; nunca tienen venta.
+alter table activation_codes add column if not exists is_test boolean not null default false;
+alter table activation_codes add column if not exists test_owner text;
+alter table activation_codes drop constraint if exists activation_codes_test_without_sale;
+alter table activation_codes add constraint activation_codes_test_without_sale
+  check (not is_test or venta_id is null);
