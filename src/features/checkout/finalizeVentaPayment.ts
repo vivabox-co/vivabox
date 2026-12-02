@@ -4,7 +4,7 @@ import { normalizeCode } from "@/utils/normalizeCode"
 import { sendBuyerEmail } from "@/services/buyerEmail"
 import { sendSameDayAlertEmail } from "@/services/email"
 import { completeVenta } from "@/features/checkout/completeVenta"
-import { SAME_DAY_PRICE_COP, SAME_DAY_SPEED, sameDayOutcome } from "@/features/checkout/sameDay"
+import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, sameDayOutcome } from "@/features/checkout/sameDay"
 
 const ACTIVATION_VALIDITY_DAYS = 180 // 6 meses desde la compra (docs/01_product.md)
 const MAX_CODE_ATTEMPTS = 5
@@ -134,7 +134,7 @@ export async function finalizeVentaPayment(
       city: venta.delivery_ciudad,
       addressExtra: venta.delivery_detalles,
       quantity: venta.quantity,
-      surcharge: SAME_DAY_PRICE_COP,
+      surcharge: SAME_DAY_EXTRA_COP,
     })
   }
 

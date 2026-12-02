@@ -6,7 +6,8 @@ import { isBaitCode } from "@/features/promotions/baitCodes"
 import { validatePromoCode } from "@/features/promotions/validatePromoCode"
 import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/promotions/testPriceCode"
 import { deliveryPriceFor } from "@/features/checkout/delivery"
-import { SAME_DAY_PRICE_COP, SAME_DAY_SPEED, isSameDayAvailable } from "@/features/checkout/sameDay"
+import { resolveCity } from "@/features/checkout/location"
+import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, isSameDayAvailable } from "@/features/checkout/sameDay"
 import { checkRateLimits, getClientIp } from "@/utils/rateLimit"
 import { isValidEmail } from "@/utils/isValidEmail"
 
@@ -23,10 +24,6 @@ const START_WINDOW_MINUTES = 15
 
 // Même plafond que le sélecteur de quantité (BoxHero).
 const MAX_QUANTITY = 10
-
-function computeDelivery(type: string, quantity: number) {
-  return type === "physical" ? deliveryPriceFor(quantity) : 0
-}
 
 // Texte libre du formulaire : jamais autre chose qu'une chaîne, coupée à une
 // longueur raisonnable (aucun champ légitime n'approche ces plafonds).
@@ -54,6 +51,12 @@ export async function POST(req: Request) {
       city: text(body.address?.city, 80),
       addressExtra: text(body.address?.addressExtra, 200),
     }
+
+    // La zona (y con ella el precio) se deduce aquí de la ciudad; cualquier
+    // zona enviada por el cliente se ignora.
+    const resolved = resolveCity(address.city)
+    const place = resolved.status === "found" && resolved.place.zone !== "outside" ? resolved.place : null
+    const zone = place && place.zone !== "outside" ? place.zone : null
 
     if (!boxSlug || typeof boxSlug !== "string") {
       return NextResponse.json({ ok: false, error: "INVALID_BOX" })
@@ -84,6 +87,11 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: "MISSING_ADDRESS" })
       }
 
+      // Fuera de la zona, ambigua o no reconocida.
+      if (!zone) {
+        return NextResponse.json({ ok: false, error: "OUT_OF_ZONE" })
+      }
+
       if (destination === "recipient" && (!recipient.name || !recipient.phone)) {
         return NextResponse.json({ ok: false, error: "MISSING_RECIPIENT" })
       }
@@ -93,11 +101,11 @@ export async function POST(req: Request) {
       }
     }
 
-    // Envío el mismo día : revalidado ici (ville + heure de Bogotá), jamais
+    // Envío el mismo día : revalidado ici (zone + heure de Bogotá), jamais
     // cru sur parole — l'UI peut avoir été ouverte avant l'heure limite.
     const sameDay = delivery.speed === SAME_DAY_SPEED
 
-    if (sameDay && (delivery.type !== "physical" || !isSameDayAvailable(address.city))) {
+    if (sameDay && (delivery.type !== "physical" || zone !== "bogota" || !isSameDayAvailable("Bogotá"))) {
       return NextResponse.json({ ok: false, error: "SAME_DAY_UNAVAILABLE" })
     }
 
@@ -119,7 +127,8 @@ export async function POST(req: Request) {
     }
 
     const subtotal = box.price * quantity
-    const originalDeliveryPrice = computeDelivery(delivery.type, quantity)
+    // Un envío por pedido, sin importar la cantidad.
+    const originalDeliveryPrice = delivery.type === "physical" && zone ? deliveryPriceFor(zone) : 0
     let deliveryPrice = originalDeliveryPrice
     let discount = 0
     let chargedSubtotal = subtotal
@@ -176,7 +185,7 @@ export async function POST(req: Request) {
     }
 
     // Le supplément « mismo día » s'ajoute après les promos : un code ne le réduit pas.
-    if (sameDay) deliveryPrice += SAME_DAY_PRICE_COP
+    if (sameDay) deliveryPrice += SAME_DAY_EXTRA_COP
 
     const total = chargedSubtotal + deliveryPrice
 
@@ -200,7 +209,8 @@ export async function POST(req: Request) {
         recipient_contact: isPhysical ? (isRecipient ? recipient.phone : buyer.phone) : "",
 
         delivery_direccion: isPhysical ? address.address : "",
-        delivery_ciudad: isPhysical ? address.city : "",
+        // Nombre oficial: « Bogotá » o « Chía, Cundinamarca ».
+        delivery_ciudad: isPhysical ? place!.label : "",
         delivery_detalles: isPhysical ? address.addressExtra : "",
 
         subtotal: chargedSubtotal,

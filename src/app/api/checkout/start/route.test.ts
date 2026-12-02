@@ -18,7 +18,7 @@ vi.mock("@/utils/rateLimit", async (orig) => ({
 vi.mock("@/features/promotions/validatePromoCode", () => ({ validatePromoCode }))
 
 import { POST } from "./route"
-import { SAME_DAY_PRICE_COP } from "@/features/checkout/sameDay"
+import { SAME_DAY_EXTRA_COP, SAME_DAY_TOTAL_COP } from "@/features/checkout/sameDay"
 
 const PRICE = 199000 // data/boxes.ts — "vivabox"
 
@@ -33,7 +33,7 @@ const physical = {
   ...digital,
   delivery: { type: "physical" },
   destination: "self",
-  address: { address: "Cra 7 # 10-20", city: "Medellín", addressExtra: "Apto 301" },
+  address: { address: "Cra 7 # 10-20", city: "Chía, Cundinamarca", addressExtra: "Apto 301" },
 }
 
 function start(body: unknown) {
@@ -70,7 +70,11 @@ describe("/api/checkout/start — validation", () => {
     ["invalid email", { ...digital, buyer: { ...digital.buyer, email: "ana@" } }, "INVALID_EMAIL"],
     ["unknown delivery type", { ...digital, delivery: { type: "drone" } }, "INVALID_DELIVERY_TYPE"],
     ["physical without destination", { ...physical, destination: undefined }, "MISSING_DESTINATION"],
-    ["physical without address", { ...physical, address: { city: "Cali" } }, "MISSING_ADDRESS"],
+    ["physical without address", { ...physical, address: { city: "Bogotá" } }, "MISSING_ADDRESS"],
+    ["a city outside the zone", { ...physical, address: { address: "x", city: "Cali" } }, "OUT_OF_ZONE"],
+    ["a client zone that contradicts the city", { ...physical, address: { address: "x", city: "Medellín", zone: "cundinamarca" } }, "OUT_OF_ZONE"],
+    ["an ambiguous city", { ...physical, address: { address: "x", city: "Mosquera" } }, "OUT_OF_ZONE"],
+    ["an unknown city", { ...physical, address: { address: "x", city: "Xyzzy" } }, "OUT_OF_ZONE"],
     [
       "gift without recipient phone",
       { ...physical, destination: "recipient", recipient: { name: "Luis" } },
@@ -105,6 +109,15 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
     )
   })
 
+  it.each([
+    ["suba", 10000],
+    ["Bogotá, Colombia", 10000],
+    ["chia", 12000],
+  ])("charges one delivery per order to %s, ignoring the quantity", async (city, delivery) => {
+    const res = await json(await start({ ...physical, quantity: 2, address: { ...physical.address, city } }))
+    expect(res.pricing).toEqual({ subtotal: PRICE * 2, delivery, total: PRICE * 2 + delivery, discount: 0 })
+  })
+
   it("returns the venta id for the payment step", async () => {
     expect(await json(await start(digital))).toMatchObject({ ok: true, ventaId: "venta-1", promoApplied: false })
   })
@@ -112,7 +125,7 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
   it("stores the address for physical deliveries and blanks it for digital ones", async () => {
     await start(physical)
     expect(insert).toHaveBeenLastCalledWith(
-      expect.objectContaining({ delivery_ciudad: "Medellín", delivery_direccion: "Cra 7 # 10-20", recipient_name: "Ana Pérez" })
+      expect.objectContaining({ delivery_ciudad: "Chía, Cundinamarca", delivery_direccion: "Cra 7 # 10-20", recipient_name: "Ana Pérez" })
     )
     await start({ ...digital, address: { address: "x", city: "y" } })
     expect(insert).toHaveBeenLastCalledWith(
@@ -196,19 +209,19 @@ describe("/api/checkout/start — same-day delivery", () => {
   const bogotaMorning = new Date("2026-11-26T15:00:00Z")
   const sameDay = { ...physical, address: { ...physical.address, city: "Bogotá D.C." }, delivery: { type: "physical", speed: "same_day" } }
 
-  it("adds the surcharge when ordered in Bogotá before the cutoff", async () => {
+  it("charges $15.000 of delivery when ordered in Bogotá before the cutoff", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(bogotaMorning)
     const res = await json(await start(sameDay))
-    expect(res.pricing).toMatchObject({ delivery: SAME_DAY_PRICE_COP, total: PRICE + SAME_DAY_PRICE_COP })
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: "same_day" }))
+    expect(res.pricing).toMatchObject({ delivery: SAME_DAY_TOTAL_COP, total: PRICE + SAME_DAY_TOTAL_COP })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: "same_day", delivery_ciudad: "Bogotá" }))
   })
 
-  it("keeps the surcharge even when a promo waives the normal delivery", async () => {
+  it("charges only the difference when a promo waives the standard delivery", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(bogotaMorning)
     const res = await json(await start({ ...sameDay, promoCode: "VIVA10" }))
-    expect(res.pricing.delivery).toBe(SAME_DAY_PRICE_COP)
+    expect(res.pricing).toMatchObject({ delivery: SAME_DAY_EXTRA_COP, discount: 10000 })
   })
 
   it("is refused after the 2 p.m. cutoff", async () => {
@@ -221,8 +234,8 @@ describe("/api/checkout/start — same-day delivery", () => {
   it("is refused outside Bogotá and for digital boxes", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(bogotaMorning)
-    const cali = { ...sameDay, address: { ...sameDay.address, city: "Cali" } }
-    expect(await json(await start(cali))).toMatchObject({ error: "SAME_DAY_UNAVAILABLE" })
+    const chia = { ...sameDay, address: { ...sameDay.address, city: "Chía" } }
+    expect(await json(await start(chia))).toMatchObject({ error: "SAME_DAY_UNAVAILABLE" })
     expect(await json(await start({ ...digital, delivery: { type: "digital", speed: "same_day" } }))).toMatchObject({
       error: "SAME_DAY_UNAVAILABLE",
     })

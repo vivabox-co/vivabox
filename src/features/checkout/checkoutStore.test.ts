@@ -17,7 +17,7 @@ function fillValidOrder() {
   s.setBuyer({ name: "Ana", phone: "300", email: "ana@example.com" })
   s.setDeliveryMethod("domicilio")
   s.setDestination("self")
-  s.setAddressInfo({ address: "Cra 7 # 10-20", city: "Medellín", addressExtra: "" })
+  s.setAddressInfo({ address: "Cra 7 # 10-20", city: "Chía", addressExtra: "" })
   s.setPricing(pricing)
 }
 
@@ -32,6 +32,7 @@ describe("checkout store — pricing is invalidated whenever the order changes",
     ["the quantity", () => state().setQuantity(3)],
     ["the delivery method", () => state().setDeliveryMethod("digital")],
     ["same-day delivery", () => state().setSameDay(true)],
+    ["the delivery zone", () => state().setAddressInfo({ address: "", city: "Bogotá", addressExtra: "" })],
   ])("clears the server price when %s changes, so a stale total can never be paid", (_label, change) => {
     state().setPricing(pricing)
     expect(state().pricing).not.toBeNull()
@@ -129,7 +130,7 @@ describe("checkout store — reset and persistence", () => {
   it("persists the order in localStorage under checkout-storage", () => {
     fillValidOrder()
     const saved = JSON.parse(localStorage.getItem("checkout-storage")!)
-    expect(saved.state).toMatchObject({ buyerEmail: "ana@example.com", city: "Medellín" })
+    expect(saved.state).toMatchObject({ buyerEmail: "ana@example.com", city: "Chía" })
   })
 })
 

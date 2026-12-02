@@ -1,13 +1,18 @@
-// Prix de l'envoi à domicile, en COP. 0 = envoi inclus dans le prix de la box.
-export const DELIVERY_PRICE_COP = 0
+// Envío a domicilio: solo Bogotá y el resto de Cundinamarca. Se cobra una vez
+// por pedido, sin importar la cantidad de cajas. Fuente única de verdad: el
+// checkout (visualización) y el servidor (api/checkout/start) la importan.
+// La zona se deduce de la ciudad escrita (ver location.ts).
 
-// Nombre de cajas à partir duquel l'envoi est offert. Sans effet tant que
-// DELIVERY_PRICE_COP vaut 0. Prêt pour la campagne de Noël.
-export const FREE_DELIVERY_FROM_QUANTITY = 2
+export type DeliveryZone = "bogota" | "cundinamarca"
 
-// Source de vérité unique du prix d'envoi : client (affichage) et serveur
-// (api/checkout/start) l'importent.
-export function deliveryPriceFor(quantity: number): number {
-  if (DELIVERY_PRICE_COP === 0) return 0
-  return quantity >= FREE_DELIVERY_FROM_QUANTITY ? 0 : DELIVERY_PRICE_COP
+// Precio del envío estándar, en COP.
+export const DELIVERY_PRICE_COP: Record<DeliveryZone, number> = {
+  bogota: 10000,
+  cundinamarca: 12000,
+}
+
+export const OUT_OF_ZONE_MESSAGE = "Por ahora solo enviamos en Bogotá y Cundinamarca."
+
+export function deliveryPriceFor(zone: DeliveryZone): number {
+  return DELIVERY_PRICE_COP[zone]
 }

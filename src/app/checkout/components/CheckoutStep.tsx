@@ -7,9 +7,12 @@ import { useRouter } from "next/navigation"
 
 import { formatPrice } from "@/utils/formatPrice"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
-import { deliveryPriceFor } from "@/features/checkout/delivery"
+import { DELIVERY_PRICE_COP, OUT_OF_ZONE_MESSAGE, deliveryPriceFor } from "@/features/checkout/delivery"
+import { deliveryZoneFor, resolveCity } from "@/features/checkout/location"
+import CityField from "./CityField"
 import {
-  SAME_DAY_PRICE_COP,
+  SAME_DAY_TOTAL_COP,
+  SAME_DAY_EXTRA_COP,
   SAME_DAY_SPEED,
   SAME_DAY_PROMISE,
   SAME_DAY_AVAILABILITY_HINT,
@@ -174,36 +177,32 @@ export default function CheckoutStep({ box }: Props) {
 
   const needsAddress = true // MVP: domicilio única opción
 
-  const deliveryIncluded = deliveryPriceFor(quantity) === 0
+  // La zona se deduce de la ciudad escrita ; el servidor la vuelve a deducir.
+  const cityResult = resolveCity(city)
+  const deliveryZone = deliveryZoneFor(city)
+  const outOfZone = cityResult.status === "found" && cityResult.place.zone === "outside"
+  // Sin ciudad reconocida se muestra el plazo de Bogotá, la mayoría de pedidos.
+  const deliveryEstimate = deliveryZone === "cundinamarca" ? "2–4 días hábiles" : "1–2 días hábiles"
 
-  const normalizedCity = city
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-  // La mayoría de los clientes son de Bogotá — se asume Bogotá por defecto
-  // hasta que la ciudad escrita demuestre lo contrario.
-  const isOutsideBogota = normalizedCity.length > 0 && !normalizedCity.includes("bogota")
-  const deliveryEstimate = isOutsideBogota ? "2–4 días hábiles" : "1–2 días hábiles"
-
-  // Envío el mismo día : opción solo en Bogotá (sin ciudad escrita se asume
-  // Bogotá, como arriba) ; el servidor revalida con la ciudad real.
-  const sameDayOffered = !isOutsideBogota
-  const sameDayAvailable = sameDayOffered && now !== null && isSameDayAvailable("Bogotá", now)
+  // Envío el mismo día : solo en Bogotá.
+  const sameDayOffered = !outOfZone && deliveryZone !== "cundinamarca"
+  const sameDayOpen = now !== null && isSameDayAvailable("Bogotá", now)
+  const sameDayAvailable = deliveryZone === "bogota" && sameDayOpen
   const sameDaySelected = sameDay && sameDayAvailable
 
   // ======================
   // ESTIMATED PRICING
   // ======================
 
-  // Un código ofrece el envío de base ; nunca el suplemento « mismo día ».
-  const baseDelivery = deliveryPriceFor(quantity)
-  const sameDaySurcharge = sameDaySelected ? SAME_DAY_PRICE_COP : 0
+  // Un código ofrece el envío estándar ; nunca la diferencia del « mismo día ».
+  // Sin zona elegida todavía no se suma ningún envío.
+  const baseDelivery = deliveryZone ? deliveryPriceFor(deliveryZone) : 0
+  const sameDayExtra = sameDaySelected ? SAME_DAY_EXTRA_COP : 0
   const subtotal = box.price * quantity
   const estimatedPricing = {
     subtotal,
-    delivery: baseDelivery + sameDaySurcharge,
-    total: subtotal + baseDelivery + sameDaySurcharge,
+    delivery: baseDelivery + sameDayExtra,
+    total: subtotal + baseDelivery + sameDayExtra,
     discount: promoApplied ? baseDelivery : 0,
   }
   const { delivery, discount, displayTotal, hasBenefit } = useDisplayPricing(estimatedPricing)
@@ -213,8 +212,10 @@ export default function CheckoutStep({ box }: Props) {
   if (!buyerEmail) missingFields.push("tu email")
   if (needsAddress) {
     if (!deliveryDestination) missingFields.push("dónde la enviamos")
+    if (cityResult.status === "empty") missingFields.push("la ciudad")
+    else if (outOfZone) missingFields.push("una dirección en Bogotá o Cundinamarca")
+    else if (!deliveryZone) missingFields.push("una ciudad de la lista")
     if (!address) missingFields.push("la dirección")
-    if (!city) missingFields.push("la ciudad")
     if (deliveryDestination === "recipient") {
       if (!recipientName) missingFields.push("el nombre de quien la recibe")
       if (!recipientPhone) missingFields.push("el WhatsApp de quien la recibe")
@@ -274,6 +275,12 @@ export default function CheckoutStep({ box }: Props) {
         return
       }
 
+      if (data.error === "OUT_OF_ZONE") {
+        alert(`${OUT_OF_ZONE_MESSAGE} Revisa la ciudad.`)
+        setLoading(false)
+        return
+      }
+
       if (!data.ok || !data.pricing || !data.ventaId) {
         alert("No pudimos iniciar la compra")
         setLoading(false)
@@ -311,27 +318,16 @@ export default function CheckoutStep({ box }: Props) {
   const setAddressField = (patch: Partial<{ address: string; city: string; addressExtra: string }>) =>
     setAddressInfo({ address, city, addressExtra, ...patch })
 
-  const cityField = (
-    <Field
-      label="Ciudad"
-      placeholder="Bogotá"
-      autoComplete="address-level2"
-      value={city}
-      onChange={(e) => setAddressField({ city: e.target.value })}
-    />
-  )
   const addressFields = (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {cityField}
-        <Field
-          label="Dirección"
-          placeholder="Calle, número, apto"
-          autoComplete="street-address"
-          value={address}
-          onChange={(e) => setAddressField({ address: e.target.value })}
-        />
-      </div>
+      <CityField value={city} quantity={quantity} onChange={(next) => setAddressField({ city: next })} />
+      <Field
+        label="Dirección"
+        placeholder="Calle, número, apto"
+        autoComplete="street-address"
+        value={address}
+        onChange={(e) => setAddressField({ address: e.target.value })}
+      />
       <Field
         label="Detalles (opcional)"
         placeholder="Torre, portería, horario"
@@ -428,9 +424,7 @@ export default function CheckoutStep({ box }: Props) {
                   Una caja de regalo. Quien la recibe elige su experiencia.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {deliveryIncluded && (
-                    <span className="vb-pill"><Truck size={14} strokeWidth={2} />Envío incluido</span>
-                  )}
+                  <span className="vb-pill"><Truck size={14} strokeWidth={2} />Bogotá y Cundinamarca</span>
                   <span className="vb-pill"><Pencil size={14} strokeWidth={2} />Tu mensaje, después</span>
                 </div>
               </div>
@@ -581,9 +575,14 @@ export default function CheckoutStep({ box }: Props) {
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-ink">Envío estándar</span>
                   <span className="block text-xs text-[#6B6B6B] mt-0.5">
-                    {deliveryEstimate} · {deliveryIncluded ? "Incluido" : `$${formatPrice(baseDelivery)}`}
+                    {outOfZone ? "No disponible para otras ciudades" : deliveryEstimate}
                   </span>
                 </span>
+                {!outOfZone && (
+                  <span className="text-sm font-bold text-ink shrink-0">
+                    {deliveryZone ? `$${formatPrice(baseDelivery)}` : `Desde $${formatPrice(DELIVERY_PRICE_COP.bogota)}`}
+                  </span>
+                )}
                 <TileRadio />
               </label>
 
@@ -600,10 +599,10 @@ export default function CheckoutStep({ box }: Props) {
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold text-ink">Envío el mismo día</span>
                     <span className="block text-xs text-[#6B6B6B] mt-0.5">
-                      {sameDayAvailable ? SAME_DAY_PROMISE : SAME_DAY_AVAILABILITY_HINT}
+                      {!sameDayOpen ? SAME_DAY_AVAILABILITY_HINT : deliveryZone ? SAME_DAY_PROMISE : "Para direcciones en Bogotá"}
                     </span>
                   </span>
-                  <span className="text-sm font-bold text-ink shrink-0">+${formatPrice(SAME_DAY_PRICE_COP)}</span>
+                  <span className="text-sm font-bold text-ink shrink-0">${formatPrice(SAME_DAY_TOTAL_COP)}</span>
                   <TileRadio />
                 </label>
               ) : (
@@ -622,7 +621,7 @@ export default function CheckoutStep({ box }: Props) {
                 </div>
                 <div className="flex justify-between">
                   <span>{sameDaySelected ? "Envío el mismo día" : "Envío"}</span>
-                  <span>{delivery === 0 ? "Incluido" : `+$${formatPrice(delivery)}`}</span>
+                  <span>{deliveryZone ? `+$${formatPrice(delivery)}` : outOfZone ? "No disponible" : "Según la ciudad"}</span>
                 </div>
                 {hasBenefit && (
                   <div className="flex justify-between text-green-700">

@@ -3,8 +3,14 @@
 // (visualización) y el servidor (api/checkout/start, finalizeVentaPayment) la
 // importan. Reglas en docs/09_checkout.md.
 
-// Suplemento en COP, sumado al total (los códigos promo no lo reducen).
-export const SAME_DAY_PRICE_COP = 10000
+import { DELIVERY_PRICE_COP } from "./delivery"
+
+// Precio total del envío el mismo día, en COP (reemplaza al envío estándar).
+export const SAME_DAY_TOTAL_COP = 15000
+
+// Diferencia con el envío estándar en Bogotá. Se suma después de las promos:
+// un código ofrece el envío estándar, nunca esta diferencia.
+export const SAME_DAY_EXTRA_COP = SAME_DAY_TOTAL_COP - DELIVERY_PRICE_COP.bogota
 
 // Valor guardado en ventas.delivery_speed (vivabox-operativo lo lee).
 export const SAME_DAY_SPEED = "same_day"

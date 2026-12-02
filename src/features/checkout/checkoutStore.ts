@@ -1,5 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
+import { deliveryZoneFor } from "@/features/checkout/location"
 
 type CheckoutBox = {
   slug: string
@@ -166,7 +167,16 @@ export const useCheckoutStore = create<CheckoutState>()(
         set({ recipientName: name, recipientPhone: phone }),
 
       setAddressInfo: ({ address, city, addressExtra }) =>
-        set({ address, city, addressExtra }),
+        set({
+          address,
+          city,
+          addressExtra,
+          // Otra zona = otro precio de envío.
+          ...(deliveryZoneFor(city) !== deliveryZoneFor(get().city) && {
+            pricing: null,
+            pricingUpdatedAt: null,
+          }),
+        }),
 
       setPromo: (code, applied) =>
         set({
@@ -221,7 +231,7 @@ export const useCheckoutStore = create<CheckoutState>()(
 
         if (deliveryMethod === "domicilio") {
           if (!deliveryDestination) return false
-          if (!address || !city) return false
+          if (!address || !deliveryZoneFor(city)) return false
           if (deliveryDestination === "recipient" && (!recipientName || !recipientPhone)) return false
         }
 

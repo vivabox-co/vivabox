@@ -432,9 +432,9 @@ Es válida durante 12 meses desde la compra.
 
 ¿Hacen envíos a toda Colombia?
 
-Sí.
+Todavía no.
 
-Realizamos envíos a nivel nacional.
+Por ahora enviamos en Bogotá ($10.000) y Cundinamarca ($12.000).
 
 ---
 
