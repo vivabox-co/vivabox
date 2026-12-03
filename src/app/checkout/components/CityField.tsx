@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { MessageCircle } from "lucide-react"
 
-import { DELIVERY_PRICE_COP, OUT_OF_ZONE_MESSAGE } from "@/features/checkout/delivery"
+import { DELIVERY_PRICE_COP, OUT_OF_ZONE_MESSAGE, hasFreeDelivery } from "@/features/checkout/delivery"
 import { resolveCity, suggestPlaces, type Place } from "@/features/checkout/location"
 import { formatPrice } from "@/utils/formatPrice"
 import { whatsappLink } from "@/utils/whatsappLink"
@@ -111,7 +111,8 @@ export default function CityField({ value, quantity, onChange }: Props) {
       <div role="status" className="text-xs leading-relaxed text-[#6B6B6B] empty:hidden">
         {place && place.zone !== "outside" && (
           <p>
-            Envío {place.zone === "bogota" ? "en Bogotá" : "en Cundinamarca"}: ${formatPrice(DELIVERY_PRICE_COP[place.zone])}
+            Envío {place.zone === "bogota" ? "en Bogotá" : `a ${place.name}`}:{" "}
+            {hasFreeDelivery(quantity) ? "gratis" : `$${formatPrice(DELIVERY_PRICE_COP[place.zone])}`}
           </p>
         )}
         {place?.zone === "outside" && (
@@ -120,7 +121,7 @@ export default function CityField({ value, quantity, onChange }: Props) {
             <p>
               ¿Necesitas enviarla a {place.name}?{" "}
               <HelpLink
-                message={`Hola Vivabox, quiero ${quantity} Vivabox con envío a ${place.name} (${place.department}), fuera de Bogotá y Cundinamarca. ¿Me ayudan con el envío y el precio?`}
+                message={`Hola Vivabox, quiero ${quantity} Vivabox con envío a ${place.name} (${place.department}), fuera de la zona de envío en línea. ¿Me ayudan con el envío y el precio?`}
               />
             </p>
           </div>

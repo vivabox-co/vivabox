@@ -3,6 +3,7 @@ import { boxes } from "@/data/boxes"
 import { escapeHtml, getResend } from "@/services/email"
 import { whatsappLink } from "@/utils/whatsappLink"
 import { SAME_DAY_SPEED, SAME_DAY_PROMISE, sameDayOutcome } from "@/features/checkout/sameDay"
+import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/checkout/exactDay"
 import { paymentReference } from "@/services/manualPayment"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
@@ -47,6 +48,7 @@ type Venta = {
   delivery_ciudad: string | null
   shipped_at: string | null
   delivery_speed: string | null
+  delivery_date?: string | null
   paid_at: string | null
   payment_method: string | null
   transfer_reported_at: string | null
@@ -125,6 +127,13 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
           ? `Elegiste envío el mismo día: ${SAME_DAY_PROMISE.charAt(0).toLowerCase()}${SAME_DAY_PROMISE.slice(1)}`
           : null
 
+    const date = venta.delivery_speed === EXACT_DAY_SPEED ? venta.delivery_date : null
+    const exactDayParagraph = !date
+      ? null
+      : venta.paid_at && exactDayMissed(date, new Date(venta.paid_at))
+        ? "Tu pago llegó muy cerca del día de entrega que elegiste. Te escribimos enseguida para acordar la fecha."
+        : `Elegiste el día de entrega: ${formatExactDay(date)}.`
+
     return {
       subject: "Pago confirmado — gracias por regalar una Vivabox",
       title: "¡Pago confirmado!",
@@ -134,6 +143,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
           ? `Ahora preparamos tu Vivabox con cuidado y te escribimos por aquí cuando salga${city ? ` hacia ${city}` : ""}. Nosotros coordinamos todo.`
           : "Tu Vivabox digital quedó registrada. Nosotros coordinamos todo.",
         ...(sameDayParagraph ? [sameDayParagraph] : []),
+        ...(exactDayParagraph ? [exactDayParagraph] : []),
       ],
       rows: summaryRows(venta),
     }
@@ -235,6 +245,16 @@ export async function sendBuyerEmail(
     if (error || !venta) {
       console.error("BUYER EMAIL LOOKUP ERROR:", error ?? `venta ${ventaId} not found`)
       return false
+    }
+
+    // Leída aparte para que los demás correos no dependan de la columna.
+    if (venta.delivery_speed === EXACT_DAY_SPEED) {
+      const { data: schedule } = await supabase
+        .from("ventas")
+        .select("delivery_date")
+        .eq("id", ventaId)
+        .maybeSingle<{ delivery_date: string | null }>()
+      venta.delivery_date = schedule?.delivery_date ?? null
     }
 
     if (!matchesKind(kind, venta)) {

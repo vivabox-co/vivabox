@@ -5,24 +5,24 @@
 
 import { DELIVERY_PRICE_COP } from "./delivery"
 
-// Precio total del envío el mismo día, en COP (reemplaza al envío estándar).
-export const SAME_DAY_TOTAL_COP = 15000
+// Suplemento sobre el envío estándar, en COP. Se suma después de las promos y
+// del envío gratis: ambos cubren el estándar, nunca este suplemento.
+export const SAME_DAY_EXTRA_COP = 6900
 
-// Diferencia con el envío estándar en Bogotá. Se suma después de las promos:
-// un código ofrece el envío estándar, nunca esta diferencia.
-export const SAME_DAY_EXTRA_COP = SAME_DAY_TOTAL_COP - DELIVERY_PRICE_COP.bogota
+// Precio total con el envío estándar de Bogotá (una caja, sin código).
+export const SAME_DAY_TOTAL_COP = DELIVERY_PRICE_COP.bogota + SAME_DAY_EXTRA_COP
 
 // Valor guardado en ventas.delivery_speed (vivabox-operativo lo lee).
 export const SAME_DAY_SPEED = "same_day"
 
 // Hora límite (hora de Bogotá) para elegir la opción, y tolerancia para un
 // pago que llega un poco después de que el cliente haya empezado el checkout.
-const CUTOFF_MINUTES = 14 * 60
-const GRACE_MINUTES = 14 * 60 + 30
+const CUTOFF_MINUTES = 11 * 60
+const GRACE_MINUTES = 11 * 60 + 30
 
 // Promesa mostrada al cliente.
 export const SAME_DAY_PROMISE = "Llega hoy antes de las 8:00 p. m."
-export const SAME_DAY_AVAILABILITY_HINT = "Disponible de lunes a sábado, antes de las 2:00 p. m."
+export const SAME_DAY_AVAILABILITY_HINT = "Disponible de lunes a sábado, antes de las 11:00 a. m."
 
 const BOGOTA_OFFSET_MS = -5 * 60 * 60 * 1000 // sin horario de verano
 
@@ -34,7 +34,7 @@ export function isBogota(city: string | null | undefined): boolean {
     .includes("bogota")
 }
 
-function bogotaClock(date: Date) {
+export function bogotaClock(date: Date) {
   const shifted = new Date(date.getTime() + BOGOTA_OFFSET_MS)
   return {
     year: shifted.getUTCFullYear(),
@@ -93,7 +93,7 @@ function colombianHolidayKeys(year: number): Set<string> {
   )
 }
 
-function isWorkingDay(clock: ReturnType<typeof bogotaClock>) {
+export function isWorkingDay(clock: ReturnType<typeof bogotaClock>) {
   if (clock.weekday === 0) return false
   const holiday = colombianHolidayKeys(clock.year)
   return !holiday.has(`${clock.year}-${clock.month}-${clock.day}`)

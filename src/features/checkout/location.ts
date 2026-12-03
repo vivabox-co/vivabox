@@ -3,7 +3,7 @@
 // nunca cree en una zona enviada por el cliente.
 
 import { MUNICIPIOS_BY_DEPARTMENT } from "@/data/municipios"
-import type { DeliveryZone } from "./delivery"
+import { ZONE_MUNICIPIOS, type DeliveryZone } from "./delivery"
 
 export type Place = {
   name: string
@@ -33,6 +33,13 @@ const MUNICIPIO_ALIASES: Record<string, string> = {
   "Santiago de Cali, Valle del Cauca": "Cali",
   "Cartagena de Indias, Bolívar": "Cartagena",
   "San José de Cúcuta, Norte de Santander": "Cúcuta",
+}
+
+function zoneOf(name: string, department: string): Place["zone"] {
+  if (department !== "Cundinamarca") return "outside"
+  if (ZONE_MUNICIPIOS.cercana.includes(name)) return "cercana"
+  if (ZONE_MUNICIPIOS.alejada.includes(name)) return "alejada"
+  return "outside"
 }
 
 export function normalizePlace(value: string): string {
@@ -65,8 +72,7 @@ const ENTRIES: Entry[] = [
       names.split("|").map((name) => {
         const label = `${name}, ${department}`
         const alias = MUNICIPIO_ALIASES[label]
-        const zone = department === "Cundinamarca" ? "cundinamarca" : "outside"
-        return entry({ name, department, label, zone }, alias ? [alias] : [])
+        return entry({ name, department, label, zone: zoneOf(name, department) }, alias ? [alias] : [])
       })
     ),
 ]

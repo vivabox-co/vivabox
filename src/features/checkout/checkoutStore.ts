@@ -44,6 +44,9 @@ type CheckoutState = {
 
   // Envío el mismo día (Bogotá) — ver sameDay.ts
   sameDay: boolean
+  // Envío en un día exacto — ver exactDay.ts. Excluye el « mismo día ».
+  exactDay: boolean
+  exactDate: string
 
   // BACKEND DATA (SOURCE OF TRUTH)
   pricing: Pricing | null
@@ -78,6 +81,7 @@ type CheckoutState = {
 
   setPromo: (code: string, applied: boolean) => void
   setSameDay: (value: boolean) => void
+  setExactDay: (selected: boolean, date?: string) => void
 
   setMultiBeneficiary: (value: boolean) => void
 
@@ -118,6 +122,8 @@ export const useCheckoutStore = create<CheckoutState>()(
       promoApplied: false,
 
       sameDay: false,
+      exactDay: false,
+      exactDate: "",
 
       pricing: null,
       pricingUpdatedAt: null,
@@ -187,6 +193,16 @@ export const useCheckoutStore = create<CheckoutState>()(
       setSameDay: (value) =>
         set({
           sameDay: value,
+          exactDay: false,
+          pricing: null,
+          pricingUpdatedAt: null,
+        }),
+
+      setExactDay: (selected, date) =>
+        set({
+          exactDay: selected,
+          exactDate: date ?? get().exactDate,
+          sameDay: false,
           pricing: null,
           pricingUpdatedAt: null,
         }),
@@ -266,6 +282,8 @@ export const useCheckoutStore = create<CheckoutState>()(
           promoApplied: false,
 
           sameDay: false,
+          exactDay: false,
+          exactDate: "",
 
           pricing: null,
           pricingUpdatedAt: null,

@@ -2,8 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { generateActivationCode } from "@/features/activation/generateActivationCode"
 import { normalizeCode } from "@/utils/normalizeCode"
 import { sendBuyerEmail } from "@/services/buyerEmail"
-import { sendSameDayAlertEmail } from "@/services/email"
+import { sendExactDayAlertEmail, sendSameDayAlertEmail } from "@/services/email"
 import { completeVenta } from "@/features/checkout/completeVenta"
+import { EXACT_DAY_SPEED, exactDayMissed } from "@/features/checkout/exactDay"
 import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, sameDayOutcome } from "@/features/checkout/sameDay"
 
 const ACTIVATION_VALIDITY_DAYS = 180 // 6 meses desde la compra (docs/01_product.md)
@@ -119,7 +120,7 @@ export async function finalizeVentaPayment(
   }
 
   // Alerte équipe pour un envío « mismo día » : décidée sur l'heure réelle du
-  // paiement (tolérance jusqu'à 14h30, voir sameDay.ts). Best-effort, avant le
+  // paiement (tolérance jusqu'à 11h30, voir sameDay.ts). Best-effort, avant le
   // mail acheteur pour que l'équipe soit prévenue en premier.
   if (venta.delivery_speed === SAME_DAY_SPEED) {
     await sendSameDayAlertEmail({
@@ -135,6 +136,33 @@ export async function finalizeVentaPayment(
       addressExtra: venta.delivery_detalles,
       quantity: venta.quantity,
       surcharge: SAME_DAY_EXTRA_COP,
+    })
+  }
+
+  // Alerte équipe pour un « día exacto » : la date doit être planifiée. Lue à
+  // part pour que les autres paiements ne dépendent pas de la colonne.
+  if (venta.delivery_speed === EXACT_DAY_SPEED) {
+    const { data: schedule, error: scheduleError } = await supabase
+      .from("ventas")
+      .select("delivery_date")
+      .eq("id", ventaId)
+      .maybeSingle()
+
+    if (scheduleError) console.error("DELIVERY DATE FETCH ERROR:", scheduleError)
+
+    const date: string | null = schedule?.delivery_date ?? null
+    await sendExactDayAlertEmail({
+      ventaId,
+      date,
+      missed: !!date && exactDayMissed(date, new Date(venta.paid_at)),
+      buyerName: venta.buyer_name,
+      buyerPhone: venta.buyer_phone,
+      recipientName: venta.recipient_name,
+      recipientContact: venta.recipient_contact,
+      address: venta.delivery_direccion,
+      city: venta.delivery_ciudad,
+      addressExtra: venta.delivery_detalles,
+      quantity: venta.quantity,
     })
   }
 

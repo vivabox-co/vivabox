@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { SAME_DAY_TOTAL_COP } from "@/features/checkout/sameDay"
+import { ZONE_MUNICIPIOS } from "@/features/checkout/delivery"
+import { resolveCity } from "@/features/checkout/location"
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 
@@ -91,7 +93,7 @@ describe("<CheckoutStep /> — what the buyer sees", () => {
     expect(screen.getByRole("heading", { name: "Tu Vivabox" })).toBeTruthy()
     expect(screen.getByText("Vivabox × 3", { selector: "p" })).toBeTruthy()
     expect(screen.getAllByText("$597.000").length).toBeGreaterThan(0) // 3 × 199.000, subtotal and total
-    expect(screen.getByText("Desde $10.000")).toBeTruthy()
+    expect(screen.getByText("Gratis")).toBeTruthy()
     expect(screen.getByText("Según la ciudad")).toBeTruthy()
   })
 
@@ -343,11 +345,11 @@ describe("<CheckoutStep /> — same-day delivery", () => {
     expect(sameDayRadio().disabled).toBe(true)
   })
 
-  it("is disabled after the 2 p.m. cutoff, with the opening hours as a hint", async () => {
+  it("is disabled after the 11 a.m. cutoff, with the opening hours as a hint", async () => {
     setClock(THURSDAY_3PM)
     render(<CheckoutStep box={box} />)
     await waitFor(() => expect(sameDayRadio().disabled).toBe(true))
-    expect(screen.getByText(/lunes a sábado, antes de las 2:00 p. m./)).toBeTruthy()
+    expect(screen.getByText(/lunes a sábado, antes de las 11:00 a. m./)).toBeTruthy()
   })
 
   it("is disabled on Sundays", async () => {
@@ -356,7 +358,7 @@ describe("<CheckoutStep /> — same-day delivery", () => {
     await waitFor(() => expect(sameDayRadio().disabled).toBe(true))
   })
 
-  it("disappears in Cundinamarca, and says why", async () => {
+  it("disappears outside Bogotá, and says why", async () => {
     const u = await renderBogota()
     await typeCity(u, "Soacha")
     expect(screen.queryByLabelText(/Envío el mismo día/)).toBeNull()
@@ -364,13 +366,13 @@ describe("<CheckoutStep /> — same-day delivery", () => {
     expect(screen.getByText(/2–4 días hábiles/)).toBeTruthy()
   })
 
-  it("costs $15.000 in total and tells the server", async () => {
+  it("costs $16.800 in total and tells the server", async () => {
     const u = await renderBogota()
     await waitFor(() => expect(sameDayRadio().disabled).toBe(false))
     await u.click(sameDayRadio())
-    expect(199000 + SAME_DAY_TOTAL_COP).toBe(214000)
-    expect(screen.getAllByText("$214.000").length).toBeGreaterThan(0)
-    expect(screen.getByText("+$15.000")).toBeTruthy()
+    expect(199000 + SAME_DAY_TOTAL_COP).toBe(215800)
+    expect(screen.getAllByText("$215.800").length).toBeGreaterThan(0)
+    expect(screen.getByText("+$16.800")).toBeTruthy()
 
     await fillSelf(u)
     await u.click(payButton())
@@ -389,7 +391,7 @@ describe("<CheckoutStep /> — same-day delivery", () => {
     await waitFor(() => expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("mismo día ya no está disponible")))
     expect(useCheckoutStore.getState().sameDay).toBe(false)
     expect(push).not.toHaveBeenCalled()
-    expect(screen.getAllByText("$209.000").length).toBeGreaterThan(0) // vuelve al envío estándar
+    expect(screen.getAllByText("$208.900").length).toBeGreaterThan(0) // vuelve al envío estándar
   })
 })
 
@@ -404,9 +406,10 @@ describe("<CheckoutStep /> — delivery city", () => {
     decodeURIComponent(screen.getByRole("link", { name: "Escríbenos por WhatsApp" }).getAttribute("href")!.split("?text=")[1])
 
   it.each([
-    ["Bogotá", "$209.000"],
-    ["Suba", "$209.000"],
-    ["Chía", "$211.000"],
+    ["Bogotá", "$208.900"],
+    ["Suba", "$208.900"],
+    ["Chía", "$213.900"],
+    ["Sopó", "$218.900"],
   ])("recognises %s and adds its delivery price", async (city, total) => {
     const u = await renderForm()
     await typeCity(u, city)
@@ -419,7 +422,7 @@ describe("<CheckoutStep /> — delivery city", () => {
     expect(screen.getAllByRole("option")).toHaveLength(2)
     await u.click(screen.getByRole("option", { name: /Cundinamarca/ }))
     expect(cityInput().value).toBe("Mosquera, Cundinamarca")
-    expect(screen.getAllByText("$211.000").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("$213.900").length).toBeGreaterThan(0)
     expect(screen.queryByRole("listbox")).toBeNull()
   })
 
@@ -430,11 +433,36 @@ describe("<CheckoutStep /> — delivery city", () => {
     expect(cityInput().value).toBe("Zipaquirá, Cundinamarca")
   })
 
-  it("charges one delivery whatever the quantity", async () => {
+  it("only lists municipalities that exist", () => {
+    for (const [zone, names] of Object.entries(ZONE_MUNICIPIOS)) {
+      for (const name of names) {
+        expect(resolveCity(`${name}, Cundinamarca`)).toMatchObject({ status: "found", place: { zone } })
+      }
+    }
+  })
+
+  it("delivers for free from two boxes, and no longer asks for a code", async () => {
     act(() => useCheckoutStore.getState().setQuantity(2))
     const u = await renderForm()
     await typeCity(u, "Bogotá")
-    expect(screen.getAllByText("$408.000").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("$398.000").length).toBeGreaterThan(0)
+    expect(screen.queryByRole("button", { name: "¿Tienes un código promocional?" })).toBeNull()
+  })
+
+  it("asks for the date on an exact-day order and sends it", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await fillSelf(u)
+    await u.click(screen.getByLabelText(/Día exacto/))
+    await u.click(payButton())
+    expect(screen.getAllByText(/el día de entrega/)[0]).toBeTruthy()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await u.selectOptions(screen.getByLabelText("Día de entrega"), "2026-11-28")
+    expect(screen.getByText("+$15.800")).toBeTruthy()
+    await u.click(payButton())
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(startRequest().delivery).toEqual({ type: "physical", speed: "exact_day", date: "2026-11-28" })
   })
 
   it("offers WhatsApp for a city outside the zone, without address or names, and blocks payment", async () => {
@@ -442,7 +470,7 @@ describe("<CheckoutStep /> — delivery city", () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await fillSelf(u, { city: "Medellín" })
-    expect(screen.getByRole("status").textContent).toContain("Por ahora solo enviamos en Bogotá y Cundinamarca.")
+    expect(screen.getByRole("status").textContent).toContain("Por ahora solo enviamos en Bogotá y algunos municipios cercanos.")
     const text = whatsappText()
     expect(text).toContain("2 Vivabox")
     expect(text).toContain("Medellín (Antioquia)")

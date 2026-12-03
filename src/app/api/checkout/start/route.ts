@@ -5,7 +5,8 @@ import { reportSecurityEvent } from "@/services/securityAlert"
 import { isBaitCode } from "@/features/promotions/baitCodes"
 import { validatePromoCode } from "@/features/promotions/validatePromoCode"
 import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/promotions/testPriceCode"
-import { deliveryPriceFor } from "@/features/checkout/delivery"
+import { deliveryPriceFor, hasFreeDelivery } from "@/features/checkout/delivery"
+import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
 import { resolveCity } from "@/features/checkout/location"
 import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, isSameDayAvailable } from "@/features/checkout/sameDay"
 import { checkRateLimits, getClientIp } from "@/utils/rateLimit"
@@ -109,6 +110,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "SAME_DAY_UNAVAILABLE" })
     }
 
+    // Día exacto : la fecha elegida también se revalida aquí.
+    const exactDay = delivery.speed === EXACT_DAY_SPEED
+
+    if (exactDay && (delivery.type !== "physical" || !isExactDayAvailable(delivery.date))) {
+      return NextResponse.json({ ok: false, error: "EXACT_DAY_UNAVAILABLE" })
+    }
+
     const box = boxes.find((b) => b.slug === boxSlug)
 
     if (!box) {
@@ -127,8 +135,8 @@ export async function POST(req: Request) {
     }
 
     const subtotal = box.price * quantity
-    // Un envío por pedido, sin importar la cantidad.
-    const originalDeliveryPrice = delivery.type === "physical" && zone ? deliveryPriceFor(zone) : 0
+    // Un envío por pedido ; gratis desde 2 cajas (ver delivery.ts).
+    const originalDeliveryPrice = delivery.type === "physical" && zone ? deliveryPriceFor(zone, quantity) : 0
     let deliveryPrice = originalDeliveryPrice
     let discount = 0
     let chargedSubtotal = subtotal
@@ -171,6 +179,9 @@ export async function POST(req: Request) {
         } else {
           promoWarning = "INVALID_CODE"
         }
+      } else if (delivery.type === "physical" && hasFreeDelivery(quantity)) {
+        // El envío ya es gratis: no se gasta el código.
+        promoWarning = "NOT_NEEDED"
       } else {
         const result = await validatePromoCode(supabase, normalizedPromo, buyer.email)
 
@@ -184,8 +195,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // Le supplément « mismo día » s'ajoute après les promos : un code ne le réduit pas.
+    // Les suppléments s'ajoutent après les promos : un code ne les réduit pas.
     if (sameDay) deliveryPrice += SAME_DAY_EXTRA_COP
+    if (exactDay) deliveryPrice += EXACT_DAY_EXTRA_COP
 
     const total = chargedSubtotal + deliveryPrice
 
@@ -203,7 +215,8 @@ export async function POST(req: Request) {
         buyer_phone: buyer.phone,
 
         delivery_type: delivery.type,
-        delivery_speed: sameDay ? SAME_DAY_SPEED : null,
+        delivery_speed: sameDay ? SAME_DAY_SPEED : exactDay ? EXACT_DAY_SPEED : null,
+        ...(exactDay && { delivery_date: delivery.date }),
 
         recipient_name: isPhysical ? (isRecipient ? recipient.name : buyer.name) : "",
         recipient_contact: isPhysical ? (isRecipient ? recipient.phone : buyer.phone) : "",

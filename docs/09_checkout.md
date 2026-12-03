@@ -210,18 +210,21 @@ This avoids anxiety without creating friction.
 
 ## Delivery Method
 
-Home delivery only (MVP), **in Bogotá and Cundinamarca only** (since
-Dec 2026). The shipping price comes from a single source of truth,
-`src/features/checkout/delivery.ts`, imported by both the checkout UI and
-`POST /api/checkout/start`.
+Home delivery only (MVP), **in Bogotá and nearby Cundinamarca municipalities**
+(rates of Dec 2026). Prices, zones and free-delivery rule come from a single
+source of truth, `src/features/checkout/delivery.ts`, imported by both the
+checkout UI and `POST /api/checkout/start`.
 
-| Zone | Standard delivery | Estimate |
+| Zone | Municipalities | Standard delivery |
 |---|---|---|
-| Bogotá | $10.000 | 1–2 días hábiles |
-| Cundinamarca | $12.000 | 2–4 días hábiles |
-| Otra ciudad | not available | — |
+| Bogotá (`bogota`) | Bogotá D.C. and its localidades | $9.900 |
+| Petite ceinture (`cercana`) | Chía, Soacha, Cota, Funza, Mosquera, La Calera | $14.900 |
+| Grande ceinture (`alejada`) | Sopó, Cajicá, Tenjo, Madrid, Tabio, Zipaquirá, Tocancipá, Gachancipá, Sibaté, Bojacá, Facatativá | $19.900 |
+| Anywhere else | including the rest of Cundinamarca | WhatsApp only |
 
-Charged **once per order**, whatever the quantity (2 boxes pay one delivery).
+Estimate: 2–4 días hábiles in every zone. Charged once per order, and
+**standard delivery is free from 2 boxes** (one address per order). Supplements
+(mismo día, día exacto) are still charged.
 
 The buyer never picks a zone: they type their city in "Ciudad o municipio",
 with up to 6 suggestions, and the zone is deduced
@@ -231,11 +234,11 @@ count as Bogotá. A name found in several departments (Mosquera, Granada…) mus
 be picked from the list. Stored in `ventas.delivery_ciudad` as `"Bogotá"` or
 `"Chía, Cundinamarca"`.
 
-Until a city is recognised the tile reads "Desde $10.000" and the total carries
+Until a city is recognised the tile reads "Desde $9.900" and the total carries
 no delivery. Payment is blocked, and `start` answers `OUT_OF_ZONE`, when the
 city is:
 
-- outside the zone: "Por ahora solo enviamos en Bogotá y Cundinamarca." plus a
+- outside the zone: "Por ahora solo enviamos en Bogotá y algunos municipios cercanos." plus a
   WhatsApp link, pre-filled with city, department and number of boxes only (no
   name or address). No price is announced: staff confirm it on WhatsApp.
 - unrecognised or ambiguous: ask to pick from the list; unrecognised also gets a
@@ -250,20 +253,20 @@ Do not hardcode a delivery amount anywhere else.
 
 ---
 
-## Envío el mismo día (optional, $15.000 in total)
+## Envío el mismo día (optional, +$6.900)
 
 An option in the delivery card, selectable only once the Bogotá zone is chosen.
-$15.000 replaces the $10.000 standard delivery. Rules live in
+$6.900 is added to standard delivery ($16.800 for one box). Rules live in
 `src/features/checkout/sameDay.ts` (single source of truth, imported by the UI,
 `POST /api/checkout/start` and `finalizeVentaPayment`):
 
-- Monday to Saturday, excluding Colombian holidays, before **2:00 p. m.**
+- Monday to Saturday, excluding Colombian holidays, before **11:00 a. m.**
   (Bogotá time). Otherwise the option stays visible but greyed out with
-  "Disponible de lunes a sábado, antes de las 2:00 p. m."
+  "Disponible de lunes a sábado, antes de las 11:00 a. m."
 - Promise shown to the buyer: "Llega hoy antes de las 8:00 p. m."
-- A promo code waives the standard $10.000 only: the $5.000 difference
-  (`SAME_DAY_EXTRA_COP`) is added after promotions. The order is saved as `ventas.delivery_speed = 'same_day'` and included
-  in `delivery_price`.
+- Promo codes and free delivery cover standard delivery only: the supplement
+  (`SAME_DAY_EXTRA_COP`) is added afterwards. The order is saved as
+  `ventas.delivery_speed = 'same_day'` and included in `delivery_price`.
 - `start` re-checks city and time; if the option is no longer available it
   answers `SAME_DAY_UNAVAILABLE` and the UI unchecks it.
 
@@ -271,9 +274,9 @@ Payment time decides what staff must do (`sameDayOutcome`, from `paid_at`):
 
 | Paid | Outcome | Staff alert |
 |---|---|---|
-| before 2:00 p. m. | `on_time` | "ENVÍO HOY" email |
-| 2:00–2:30 p. m. | `grace` — delivered today anyway | "ENVÍO HOY URGENTE" email |
-| after 2:30 p. m., Sunday or holiday | `missed` | "NO LLEGA HOY" email: staff decide (deliver anyway, or next working day + refund the $5.000 difference) |
+| before 11:00 a. m. | `on_time` | "ENVÍO HOY" email |
+| 11:00–11:30 a. m. | `grace` — delivered today anyway | "ENVÍO HOY URGENTE" email |
+| after 11:30 a. m., Sunday or holiday | `missed` | "NO LLEGA HOY" email: staff decide (deliver anyway, or next working day + refund the $6.900 supplement) |
 
 The alert goes to `contact@vivabox.com.co` (`sendSameDayAlertEmail`), best
 effort. The buyer's "paid" email only promises "hoy" for `on_time`/`grace`; for
@@ -281,6 +284,20 @@ effort. The buyer's "paid" email only promises "hoy" for `on_time`/`grace`; for
 
 vivabox-operativo should show a prominent badge on any venta with
 `delivery_speed = 'same_day'` (and flag `missed` ones using `paid_at`).
+
+---
+
+## Envío en día exacto (optional, +$5.900)
+
+Available in all three zones. The buyer picks a date from a list: from the
+**second working day** after today up to 30 days ahead (Monday to Saturday, no
+Colombian holidays). Rules in `src/features/checkout/exactDay.ts`. Saved as
+`ventas.delivery_speed = 'exact_day'` + `ventas.delivery_date`; `start` answers
+`EXACT_DAY_UNAVAILABLE` for any other date. Staff get an email on payment, and
+the buyer's "paid" email repeats the date. If payment arrives on or after that
+day, both emails say the date must be agreed again.
+
+vivabox-operativo should display `delivery_date` on these ventas.
 
 ---
 
@@ -330,7 +347,8 @@ Promotional codes are used for:
 - attribution
 
 Their only built-in benefit is free standard delivery: a valid code removes the
-$10.000 or $12.000. The test-price code is separate.
+zone price. From 2 boxes delivery is already free, so the code field is hidden
+and `start` does not consume a code. The test-price code is separate.
 
 Only one promotion per purchase.
 
@@ -424,13 +442,13 @@ Incluida
 
 Envío (Bogotá)
 
-$10.000
+$9.900
 
 Total
 
-$209.000
+$208.900
 
-With 2 boxes the total is $408.000. The summary and the sticky bottom bar
+With 2 boxes delivery is free: the total is $398.000. The summary and the sticky bottom bar
 share one calculation (`useDisplayPricing`), so they always show the same total.
 
 CTA
@@ -813,7 +831,7 @@ Validated
 
 ✓ Promotional codes
 
-✓ Delivery charged by zone, Bogotá and Cundinamarca only (replaces "shipping included", Dec 2026)
+✓ Delivery charged by zone, Bogotá and nearby municipalities only, free from 2 boxes (Dec 2026)
 
 ✓ No account creation
 
@@ -844,7 +862,7 @@ Still to validate in future work:
 
 - Microcopy.
 
-- Delivery outside Bogotá and Cundinamarca.
+- Delivery outside the three zones.
 
 - Tracking page after purchase.
 

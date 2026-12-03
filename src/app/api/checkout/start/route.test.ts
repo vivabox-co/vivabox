@@ -110,12 +110,31 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
   })
 
   it.each([
-    ["suba", 10000],
-    ["Bogotá, Colombia", 10000],
-    ["chia", 12000],
-  ])("charges one delivery per order to %s, ignoring the quantity", async (city, delivery) => {
-    const res = await json(await start({ ...physical, quantity: 2, address: { ...physical.address, city } }))
-    expect(res.pricing).toEqual({ subtotal: PRICE * 2, delivery, total: PRICE * 2 + delivery, discount: 0 })
+    ["suba", 9900],
+    ["Bogotá, Colombia", 9900],
+    ["chia", 14900],
+    ["La Calera", 14900],
+    ["Zipaquirá", 19900],
+  ])("charges the zone price to %s for one box", async (city, delivery) => {
+    const res = await json(await start({ ...physical, address: { ...physical.address, city } }))
+    expect(res.pricing).toEqual({ subtotal: PRICE, delivery, total: PRICE + delivery, discount: 0 })
+  })
+
+  it("delivers for free from two boxes", async () => {
+    const res = await json(await start({ ...physical, quantity: 2 }))
+    expect(res.pricing).toEqual({ subtotal: PRICE * 2, delivery: 0, total: PRICE * 2, discount: 0 })
+  })
+
+  it("does not spend a promo code when delivery is already free", async () => {
+    const res = await json(await start({ ...physical, quantity: 2, promoCode: "VIVA10" }))
+    expect(res).toMatchObject({ promoApplied: false, promoWarning: "NOT_NEEDED" })
+    expect(validatePromoCode).not.toHaveBeenCalled()
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ promo_code_input: null }))
+  })
+
+  it("refuses a Cundinamarca town outside both rings", async () => {
+    const res = await json(await start({ ...physical, address: { ...physical.address, city: "Girardot" } }))
+    expect(res).toMatchObject({ ok: false, error: "OUT_OF_ZONE" })
   })
 
   it("returns the venta id for the payment step", async () => {
@@ -205,11 +224,11 @@ describe("/api/checkout/start — promo codes", () => {
 })
 
 describe("/api/checkout/start — same-day delivery", () => {
-  // 2026-11-26 is a Thursday. Bogotá is UTC-5, so 15:00Z = 10:00 and 19:30Z = 14:30.
+  // 2026-11-26 is a Thursday. Bogotá is UTC-5, so 15:00Z = 10:00 and 16:00Z = 11:00.
   const bogotaMorning = new Date("2026-11-26T15:00:00Z")
   const sameDay = { ...physical, address: { ...physical.address, city: "Bogotá D.C." }, delivery: { type: "physical", speed: "same_day" } }
 
-  it("charges $15.000 of delivery when ordered in Bogotá before the cutoff", async () => {
+  it("charges $16.800 of delivery when ordered in Bogotá before the cutoff", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(bogotaMorning)
     const res = await json(await start(sameDay))
@@ -221,12 +240,12 @@ describe("/api/checkout/start — same-day delivery", () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(bogotaMorning)
     const res = await json(await start({ ...sameDay, promoCode: "VIVA10" }))
-    expect(res.pricing).toMatchObject({ delivery: SAME_DAY_EXTRA_COP, discount: 10000 })
+    expect(res.pricing).toMatchObject({ delivery: SAME_DAY_EXTRA_COP, discount: 9900 })
   })
 
-  it("is refused after the 2 p.m. cutoff", async () => {
+  it("is refused after the 11 a.m. cutoff", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(new Date("2026-11-26T19:30:00Z"))
+    vi.setSystemTime(new Date("2026-11-26T16:00:00Z"))
     expect(await json(await start(sameDay))).toMatchObject({ ok: false, error: "SAME_DAY_UNAVAILABLE" })
     expect(insert).not.toHaveBeenCalled()
   })
@@ -239,5 +258,38 @@ describe("/api/checkout/start — same-day delivery", () => {
     expect(await json(await start({ ...digital, delivery: { type: "digital", speed: "same_day" } }))).toMatchObject({
       error: "SAME_DAY_UNAVAILABLE",
     })
+  })
+})
+
+describe("/api/checkout/start — exact-day delivery", () => {
+  const exact = (date: unknown, quantity = 1) => ({ ...physical, quantity, delivery: { type: "physical", speed: "exact_day", date } })
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-11-26T15:00:00Z")) // Thursday
+  })
+
+  it("adds the supplement to the zone price and stores the date", async () => {
+    const res = await json(await start(exact("2026-11-28")))
+    expect(res.pricing).toMatchObject({ delivery: 14900 + 5900 })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: "exact_day", delivery_date: "2026-11-28" }))
+  })
+
+  it("still charges the supplement when standard delivery is free", async () => {
+    const res = await json(await start(exact("2026-11-28", 2)))
+    expect(res.pricing).toMatchObject({ delivery: 5900 })
+  })
+
+  it.each([["too soon", "2026-11-27"], ["a Sunday", "2026-11-29"], ["too far", "2027-01-15"], ["missing", undefined]])(
+    "refuses a date that is %s",
+    async (_label, date) => {
+      expect(await json(await start(exact(date)))).toMatchObject({ error: "EXACT_DAY_UNAVAILABLE" })
+      expect(insert).not.toHaveBeenCalled()
+    }
+  )
+
+  it("does not send the date column for other orders", async () => {
+    await start(physical)
+    expect(insert.mock.calls[0][0]).not.toHaveProperty("delivery_date")
   })
 })

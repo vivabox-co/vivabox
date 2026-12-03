@@ -1,3 +1,4 @@
+import { formatExactDay } from "@/features/checkout/exactDay"
 import { Resend } from "resend"
 
 let client: Resend | null = null
@@ -232,7 +233,7 @@ export async function sendSameDayAlertEmail(params: SameDayAlertParams) {
     outcome === "missed"
       ? "NO LLEGA HOY — pago fuera de hora"
       : outcome === "grace"
-        ? "ENVÍO HOY — URGENTE (pago pasadas las 2:00 p. m., se entrega hoy igual)"
+        ? "ENVÍO HOY — URGENTE (pago pasadas las 11:00 a. m., se entrega hoy igual)"
         : "ENVÍO HOY — entregar antes de las 8:00 p. m."
 
   const color = outcome === "missed" ? "#B3261E" : "#E67705"
@@ -268,6 +269,50 @@ export async function sendSameDayAlertEmail(params: SameDayAlertParams) {
     })
   } catch (error) {
     console.error("SAME DAY ALERT EMAIL ERROR:", error)
+  }
+}
+
+type ExactDayAlertParams = Omit<SameDayAlertParams, "outcome" | "paidAt" | "surcharge"> & {
+  date: string | null
+  missed: boolean
+}
+
+// Alerte interne pour un envío « día exacto » payé : l'équipe doit le planifier.
+export async function sendExactDayAlertEmail(params: ExactDayAlertParams) {
+  const {
+    ventaId, date, missed, buyerName, buyerPhone, recipientName, recipientContact,
+    address, city, addressExtra, quantity,
+  } = params
+
+  const day = date ? formatExactDay(date) : "fecha no encontrada"
+  const headline = missed ? `FECHA VENCIDA — pidieron ${day}` : `ENTREGA EL ${day.toUpperCase()}`
+  const action = missed
+    ? "El pago llegó el día elegido o después. Escriban al cliente para acordar la entrega."
+    : "Programar la entrega para ese día."
+
+  const html = `
+    <div style="border:3px solid #E67705;border-radius:12px;padding:16px;font-family:Arial,sans-serif">
+      <h1 style="margin:0 0 8px;font-size:22px;color:#E67705">${escapeHtml(headline)}</h1>
+      <p style="margin:0 0 12px;font-size:15px"><strong>${escapeHtml(action)}</strong></p>
+      <ul style="font-size:14px;line-height:1.6">
+        <li><strong>Cajas:</strong> ${quantity}</li>
+        <li><strong>Comprador:</strong> ${escapeHtml(buyerName)}${buyerPhone ? ` — ${escapeHtml(buyerPhone)}` : ""}</li>
+        <li><strong>Recibe:</strong> ${escapeHtml(recipientName || buyerName)}${recipientContact ? ` — ${escapeHtml(recipientContact)}` : ""}</li>
+        <li><strong>Dirección:</strong> ${escapeHtml(address || "—")}, ${escapeHtml(city || "—")}${addressExtra ? ` (${escapeHtml(addressExtra)})` : ""}</li>
+      </ul>
+      <p style="color:#888;font-size:12px">Venta ID: ${ventaId} · delivery_speed = exact_day · delivery_date = ${escapeHtml(date || "—")}</p>
+    </div>
+  `
+
+  try {
+    await getResend().emails.send({
+      from: FROM,
+      to: NOTIFY_TO,
+      subject: `📅 ${headline} — ${buyerName} (${city || "—"})`,
+      html,
+    })
+  } catch (error) {
+    console.error("EXACT DAY ALERT EMAIL ERROR:", error)
   }
 }
 

@@ -18,6 +18,7 @@ create table ventas (
 
   delivery_type text not null check (delivery_type in ('physical', 'digital')),
   delivery_speed text,
+  delivery_date date, -- solo con delivery_speed = 'exact_day'
 
   subtotal integer not null,
   delivery_price integer not null,
@@ -724,3 +725,6 @@ alter table activation_codes add column if not exists test_owner text;
 alter table activation_codes drop constraint if exists activation_codes_test_without_sale;
 alter table activation_codes add constraint activation_codes_test_without_sale
   check (not is_test or venta_id is null);
+
+-- Envío en un « día exacto » elegido por el comprador (delivery_speed = 'exact_day').
+alter table ventas add column if not exists delivery_date date;

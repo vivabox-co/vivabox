@@ -19,48 +19,48 @@ describe("isBogota", () => {
 
 describe("isSameDayAvailable", () => {
   it("is available on a weekday morning in Bogotá", () => {
-    expect(isSameDayAvailable("Bogotá", at("2026-11-26T15:00:00Z"))).toBe(true) // Thursday 10:00
+    expect(isSameDayAvailable("Bogotá", at("2026-11-26T14:00:00Z"))).toBe(true) // Thursday 10:00
   })
   it("works on Saturday", () => {
-    expect(isSameDayAvailable("Bogotá", at("2026-11-28T15:00:00Z"))).toBe(true)
+    expect(isSameDayAvailable("Bogotá", at("2026-11-28T14:00:00Z"))).toBe(true)
   })
-  it("closes at 2 p.m. sharp", () => {
-    expect(isSameDayAvailable("Bogotá", at("2026-11-26T18:59:00Z"))).toBe(true) // 13:59
-    expect(isSameDayAvailable("Bogotá", at("2026-11-26T19:00:00Z"))).toBe(false) // 14:00
+  it("closes at 11 a.m. sharp", () => {
+    expect(isSameDayAvailable("Bogotá", at("2026-11-26T15:59:00Z"))).toBe(true) // 10:59
+    expect(isSameDayAvailable("Bogotá", at("2026-11-26T16:00:00Z"))).toBe(false) // 11:00
   })
   it("uses Bogotá time, not UTC: 03:00Z is still the previous evening locally", () => {
     expect(isSameDayAvailable("Bogotá", at("2026-11-27T03:00:00Z"))).toBe(false)
   })
   it("is never available on Sundays", () => {
-    expect(isSameDayAvailable("Bogotá", at("2026-11-29T15:00:00Z"))).toBe(false)
+    expect(isSameDayAvailable("Bogotá", at("2026-11-29T14:00:00Z"))).toBe(false)
   })
   it("is not available on Colombian holidays", () => {
-    expect(isSameDayAvailable("Bogotá", at("2026-12-08T15:00:00Z"))).toBe(false) // Inmaculada, Tuesday
-    expect(isSameDayAvailable("Bogotá", at("2026-12-25T15:00:00Z"))).toBe(false) // Navidad
-    expect(isSameDayAvailable("Bogotá", at("2026-04-03T15:00:00Z"))).toBe(false) // Viernes Santo 2026
+    expect(isSameDayAvailable("Bogotá", at("2026-12-08T14:00:00Z"))).toBe(false) // Inmaculada, Tuesday
+    expect(isSameDayAvailable("Bogotá", at("2026-12-25T14:00:00Z"))).toBe(false) // Navidad
+    expect(isSameDayAvailable("Bogotá", at("2026-04-03T14:00:00Z"))).toBe(false) // Viernes Santo 2026
   })
   it("moves Emiliani holidays to Monday", () => {
-    expect(isSameDayAvailable("Bogotá", at("2026-11-02T15:00:00Z"))).toBe(false) // Todos los Santos → Mon Nov 2
-    expect(isSameDayAvailable("Bogotá", at("2026-11-01T15:00:00Z"))).toBe(false) // it is a Sunday anyway
-    expect(isSameDayAvailable("Bogotá", at("2026-11-03T15:00:00Z"))).toBe(true)
+    expect(isSameDayAvailable("Bogotá", at("2026-11-02T14:00:00Z"))).toBe(false) // Todos los Santos → Mon Nov 2
+    expect(isSameDayAvailable("Bogotá", at("2026-11-01T14:00:00Z"))).toBe(false) // it is a Sunday anyway
+    expect(isSameDayAvailable("Bogotá", at("2026-11-03T14:00:00Z"))).toBe(true)
   })
   it("is not available outside Bogotá", () => {
-    expect(isSameDayAvailable("Cali", at("2026-11-26T15:00:00Z"))).toBe(false)
+    expect(isSameDayAvailable("Cali", at("2026-11-26T14:00:00Z"))).toBe(false)
   })
 })
 
 describe("sameDayOutcome", () => {
-  it("is on time before 2 p.m.", () => {
-    expect(sameDayOutcome(at("2026-11-26T18:59:00Z"))).toBe("on_time")
+  it("is on time before 11 a.m.", () => {
+    expect(sameDayOutcome(at("2026-11-26T15:59:00Z"))).toBe("on_time")
   })
-  it("grants a grace period until 2:30 p.m.", () => {
-    expect(sameDayOutcome(at("2026-11-26T19:10:00Z"))).toBe("grace")
+  it("grants a grace period until 11:30 a.m.", () => {
+    expect(sameDayOutcome(at("2026-11-26T16:10:00Z"))).toBe("grace")
   })
   it("is missed after the grace period", () => {
-    expect(sameDayOutcome(at("2026-11-26T19:40:00Z"))).toBe("missed")
+    expect(sameDayOutcome(at("2026-11-26T16:40:00Z"))).toBe("missed")
   })
   it("is missed on a Sunday or a holiday, even in the morning", () => {
-    expect(sameDayOutcome(at("2026-11-29T15:00:00Z"))).toBe("missed")
-    expect(sameDayOutcome(at("2026-12-25T15:00:00Z"))).toBe("missed")
+    expect(sameDayOutcome(at("2026-11-29T14:00:00Z"))).toBe("missed")
+    expect(sameDayOutcome(at("2026-12-25T14:00:00Z"))).toBe("missed")
   })
 })
