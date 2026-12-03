@@ -63,12 +63,10 @@ describe("getMapExperiences", () => {
     expect(Object.keys(exp).sort()).toEqual(["activityKey", "category", "city", "format", "id", "lat", "lng", "photos", "title"])
   })
 
-  it("always offers at least 3 distinct photos, starting with the cover", async () => {
+  it("never pads the gallery with photos the experience does not have", async () => {
     getSheetData.mockResolvedValue([row()])
     const [exp] = await getMapExperiences()
-    expect(exp.photos.length).toBeGreaterThanOrEqual(3)
-    expect(new Set(exp.photos).size).toBe(exp.photos.length)
-    expect(exp.photos[0]).toBe("/images/experiencias-reales/cena-cerro/cena-1.webp")
+    expect(exp.photos).toEqual(["/images/experiencias-reales/cena-cerro/cena-1.webp"])
   })
 
   it("puts the additional photos right after the cover, in sheet order", async () => {
