@@ -288,6 +288,12 @@ describe("/api/checkout/start — exact-day delivery", () => {
     }
   )
 
+  it("moves the first date one working day after the 11 a.m. cutoff", async () => {
+    vi.setSystemTime(new Date("2026-11-26T16:00:00Z"))
+    expect(await json(await start(exact("2026-11-28")))).toMatchObject({ error: "EXACT_DAY_UNAVAILABLE" })
+    expect(await json(await start(exact("2026-11-30")))).toMatchObject({ ok: true })
+  })
+
   it("does not send the date column for other orders", async () => {
     await start(physical)
     expect(insert.mock.calls[0][0]).not.toHaveProperty("delivery_date")

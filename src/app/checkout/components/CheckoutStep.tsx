@@ -15,7 +15,9 @@ import {
   deliveryPriceFor,
   hasFreeDelivery,
 } from "@/features/checkout/delivery"
-import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED, exactDayOptions, formatExactDay } from "@/features/checkout/exactDay"
+import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED, exactDayOptions } from "@/features/checkout/exactDay"
+import { formatDayName, formatStandardWindow } from "@/features/checkout/deliveryDates"
+import ExactDayPicker from "./ExactDayPicker"
 import { deliveryZoneFor, resolveCity } from "@/features/checkout/location"
 import CityField from "./CityField"
 import {
@@ -300,7 +302,7 @@ export default function CheckoutStep({ box }: Props) {
 
       if (data.error === "SAME_DAY_UNAVAILABLE") {
         setSameDay(false)
-        alert("El envío el mismo día ya no está disponible. Puedes continuar con el envío normal.")
+        alert("La entrega hoy mismo ya no está disponible. Puedes continuar con el envío normal.")
         setLoading(false)
         return
       }
@@ -600,9 +602,10 @@ export default function CheckoutStep({ box }: Props) {
               </div>
             </div>
 
-            {/* TIPO DE ENVÍO */}
+            {/* TIPO DE ENVÍO — el título de cada opción dice cuándo llega ; en
+                orden de precio creciente. */}
             <div className="vb-card p-4 sm:p-5 space-y-2.5">
-              <h2 className="text-lg font-bold text-ink tracking-tight px-0.5 pb-0.5">Tipo de envío</h2>
+              <h2 className="text-lg font-bold text-ink tracking-tight px-0.5 pb-0.5">¿Cuándo debe llegar?</h2>
 
               <label className="vb-tile">
                 <input
@@ -613,9 +616,9 @@ export default function CheckoutStep({ box }: Props) {
                 />
                 <span className="vb-tile-icon"><Truck size={17} strokeWidth={1.85} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-ink">Envío estándar</span>
+                  <span className="block text-sm font-bold text-ink">En {DELIVERY_ESTIMATE}</span>
                   <span className="block text-xs text-[#6B6B6B] mt-0.5">
-                    {outOfZone ? "No disponible para esta ciudad" : DELIVERY_ESTIMATE}
+                    {outOfZone ? "No disponible para esta ciudad" : now ? formatStandardWindow(now) : "Envío estándar"}
                   </span>
                 </span>
                 {!outOfZone && (
@@ -625,31 +628,6 @@ export default function CheckoutStep({ box }: Props) {
                 )}
                 <TileRadio />
               </label>
-
-              {sameDayOffered ? (
-                <label className="vb-tile">
-                  <input
-                    type="radio"
-                    name="speed"
-                    checked={sameDaySelected}
-                    disabled={!sameDayAvailable}
-                    onChange={() => setSameDay(true)}
-                  />
-                  <span className="vb-tile-icon"><Zap size={17} strokeWidth={1.85} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-ink">Envío el mismo día</span>
-                    <span className="block text-xs text-[#6B6B6B] mt-0.5">
-                      {!sameDayOpen ? SAME_DAY_AVAILABILITY_HINT : deliveryZone ? SAME_DAY_PROMISE : "Para direcciones en Bogotá"}
-                    </span>
-                  </span>
-                  <span className="text-sm font-bold text-ink shrink-0">{optionPrice(SAME_DAY_EXTRA_COP)}</span>
-                  <TileRadio />
-                </label>
-              ) : (
-                <p className="text-xs text-[#6B6B6B] px-1">
-                  El envío el mismo día solo está disponible en Bogotá.
-                </p>
-              )}
 
               {!outOfZone && (
                 <>
@@ -662,28 +640,47 @@ export default function CheckoutStep({ box }: Props) {
                     />
                     <span className="vb-tile-icon"><CalendarDays size={17} strokeWidth={1.85} /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-bold text-ink">Día exacto</span>
-                      <span className="block text-xs text-[#6B6B6B] mt-0.5">Llega el día que elijas</span>
+                      <span className="block text-sm font-bold text-ink">El día que tú elijas</span>
+                      <span className="block text-xs text-[#6B6B6B] mt-0.5">
+                        {exactDates.length ? `Prográmalo desde el ${formatDayName(exactDates[0])}` : "Prográmalo con anticipación"}
+                      </span>
                     </span>
                     <span className="text-sm font-bold text-ink shrink-0">{optionPrice(EXACT_DAY_EXTRA_COP)}</span>
                     <TileRadio />
                   </label>
                   {exactDaySelected && (
-                    <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink/80 px-0.5">
-                      Día de entrega
-                      <select
-                        className="vb-input font-normal"
-                        value={selectedDate}
-                        onChange={(e) => setExactDay(true, e.target.value)}
-                      >
-                        <option value="">Elige una fecha</option>
-                        {exactDates.map((date) => (
-                          <option key={date} value={date}>{formatExactDay(date)}</option>
-                        ))}
-                      </select>
-                    </label>
+                    <ExactDayPicker
+                      dates={exactDates}
+                      value={selectedDate}
+                      onChange={(date) => setExactDay(true, date)}
+                    />
                   )}
                 </>
+              )}
+
+              {sameDayOffered ? (
+                <label className="vb-tile">
+                  <input
+                    type="radio"
+                    name="speed"
+                    checked={sameDaySelected}
+                    disabled={!sameDayAvailable}
+                    onChange={() => setSameDay(true)}
+                  />
+                  <span className="vb-tile-icon"><Zap size={17} strokeWidth={1.85} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-ink">Hoy mismo</span>
+                    <span className="block text-xs text-[#6B6B6B] mt-0.5">
+                      {!sameDayOpen ? SAME_DAY_AVAILABILITY_HINT : deliveryZone ? SAME_DAY_PROMISE : "Para direcciones en Bogotá"}
+                    </span>
+                  </span>
+                  <span className="text-sm font-bold text-ink shrink-0">{optionPrice(SAME_DAY_EXTRA_COP)}</span>
+                  <TileRadio />
+                </label>
+              ) : (
+                <p className="text-xs text-[#6B6B6B] px-1">
+                  La entrega hoy mismo solo está disponible en Bogotá.
+                </p>
               )}
 
               {!outOfZone && !freeDelivery && (
@@ -699,7 +696,7 @@ export default function CheckoutStep({ box }: Props) {
                   <span>${formatPrice(subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>{sameDaySelected ? "Envío el mismo día" : exactDaySelected ? "Envío en día exacto" : "Envío"}</span>
+                  <span>{sameDaySelected ? "Envío hoy mismo" : exactDaySelected ? "Envío el día elegido" : "Envío"}</span>
                   <span>{deliveryZone ? (delivery > 0 ? `+$${formatPrice(delivery)}` : "Gratis") : outOfZone ? "No disponible" : "Según la ciudad"}</span>
                 </div>
                 {hasBenefit && (

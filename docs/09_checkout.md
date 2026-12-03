@@ -253,6 +253,19 @@ Do not hardcode a delivery amount anywhere else.
 
 ---
 
+## "¿Cuándo debe llegar?" card
+
+Three options, **cheapest first**, each titled by when the box arrives:
+
+1. "En 2–4 días hábiles" — standard, with the real window ("Llega entre sáb 5 y
+   mié 9 de diciembre", `deliveryDates.ts`: counted from today before 11:00 a. m.
+   on a working day, otherwise from the next one).
+2. "El día que tú elijas" — exact day: the next 5 dates as buttons, "Otra
+   fecha" opens the full list (`ExactDayPicker`).
+3. "Hoy mismo" — same day; greyed out when closed.
+
+---
+
 ## Envío el mismo día (optional, +$6.900)
 
 An option in the delivery card, selectable only once the Bogotá zone is chosen.
@@ -289,8 +302,9 @@ vivabox-operativo should show a prominent badge on any venta with
 
 ## Envío en día exacto (optional, +$5.900)
 
-Available in all three zones. The buyer picks a date from a list: from the
-**second working day** after today up to 30 days ahead (Monday to Saturday, no
+Available in all three zones. The buyer picks a date: from the **first day of
+the standard window** (2 working days after dispatch, so one later after the
+11:00 a. m. cutoff) up to 30 days ahead (Monday to Saturday, no
 Colombian holidays). Rules in `src/features/checkout/exactDay.ts`. Saved as
 `ventas.delivery_speed = 'exact_day'` + `ventas.delivery_date`; `start` answers
 `EXACT_DAY_UNAVAILABLE` for any other date. Staff get an email on payment, and

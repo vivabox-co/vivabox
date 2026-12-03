@@ -324,7 +324,7 @@ describe("<CheckoutStep /> — promo code", () => {
 })
 
 describe("<CheckoutStep /> — same-day delivery", () => {
-  const sameDayRadio = () => screen.getByLabelText(/Envío el mismo día/) as HTMLInputElement
+  const sameDayRadio = () => screen.getByLabelText(/Hoy mismo/) as HTMLInputElement
 
   async function renderBogota() {
     const u = user()
@@ -361,8 +361,8 @@ describe("<CheckoutStep /> — same-day delivery", () => {
   it("disappears outside Bogotá, and says why", async () => {
     const u = await renderBogota()
     await typeCity(u, "Soacha")
-    expect(screen.queryByLabelText(/Envío el mismo día/)).toBeNull()
-    expect(screen.getByText("El envío el mismo día solo está disponible en Bogotá.")).toBeTruthy()
+    expect(screen.queryByLabelText(/Hoy mismo/)).toBeNull()
+    expect(screen.getByText("La entrega hoy mismo solo está disponible en Bogotá.")).toBeTruthy()
     expect(screen.getByText(/2–4 días hábiles/)).toBeTruthy()
   })
 
@@ -388,7 +388,7 @@ describe("<CheckoutStep /> — same-day delivery", () => {
     await fillSelf(u)
     await u.click(payButton())
 
-    await waitFor(() => expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("mismo día ya no está disponible")))
+    await waitFor(() => expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("hoy mismo ya no está disponible")))
     expect(useCheckoutStore.getState().sameDay).toBe(false)
     expect(push).not.toHaveBeenCalled()
     expect(screen.getAllByText("$208.900").length).toBeGreaterThan(0) // vuelve al envío estándar
@@ -449,16 +449,28 @@ describe("<CheckoutStep /> — delivery city", () => {
     expect(screen.queryByRole("button", { name: "¿Tienes un código promocional?" })).toBeNull()
   })
 
+  it("lists the options from the cheapest to the dearest", async () => {
+    const u = await renderForm()
+    await typeCity(u, "Bogotá")
+    const names = [...document.querySelectorAll('input[name="speed"]')].map((i) => i.closest("label")!.textContent)
+    expect(names[0]).toContain("$9.900")
+    expect(names[1]).toContain("$15.800")
+    expect(names[2]).toContain("$16.800")
+  })
+
   it("asks for the date on an exact-day order and sends it", async () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await fillSelf(u)
-    await u.click(screen.getByLabelText(/Día exacto/))
+    await u.click(screen.getByLabelText(/El día que tú elijas/))
     await u.click(payButton())
     expect(screen.getAllByText(/el día de entrega/)[0]).toBeTruthy()
     expect(fetchMock).not.toHaveBeenCalled()
 
-    await u.selectOptions(screen.getByLabelText("Día de entrega"), "2026-11-28")
+    await u.click(screen.getByRole("button", { name: "Otra fecha" }))
+    await u.selectOptions(screen.getByLabelText("Día de entrega"), "2026-12-10")
+    expect((screen.getByLabelText("Día de entrega") as HTMLSelectElement).value).toBe("2026-12-10")
+    await u.click(screen.getByRole("button", { name: "sábado 28" }))
     expect(screen.getByText("+$15.800")).toBeTruthy()
     await u.click(payButton())
     await waitFor(() => expect(push).toHaveBeenCalled())

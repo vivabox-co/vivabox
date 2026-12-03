@@ -4,7 +4,7 @@ import { exactDayMissed, exactDayOptions, formatExactDay, isExactDayAvailable } 
 const thursday = new Date("2026-11-26T15:00:00Z")
 
 describe("exactDayOptions", () => {
-  it("starts on the second working day, skipping Sundays", () => {
+  it("starts on the second working day before the cutoff, skipping Sundays", () => {
     expect(exactDayOptions(thursday).slice(0, 3)).toEqual(["2026-11-28", "2026-11-30", "2026-12-01"])
   })
   it("skips holidays", () => {
@@ -13,8 +13,9 @@ describe("exactDayOptions", () => {
   it("stops 30 days ahead", () => {
     expect(exactDayOptions(thursday).at(-1)).toBe("2026-12-26")
   })
-  it("counts from the Bogotá date, not the UTC one", () => {
-    expect(exactDayOptions(new Date("2026-11-27T03:00:00Z"))[0]).toBe("2026-11-28")
+  it("starts one working day later after the cutoff, on the Bogotá date", () => {
+    expect(exactDayOptions(new Date("2026-11-26T16:00:00Z"))[0]).toBe("2026-11-30") // 11:00
+    expect(exactDayOptions(new Date("2026-11-27T03:00:00Z"))[0]).toBe("2026-11-30") // 22:00 del jueves
   })
 })
 
