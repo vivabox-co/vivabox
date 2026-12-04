@@ -222,9 +222,9 @@ checkout UI and `POST /api/checkout/start`.
 | Grande ceinture (`alejada`) | Sopó, Cajicá, Tenjo, Madrid, Tabio, Zipaquirá, Tocancipá, Gachancipá, Sibaté, Bojacá, Facatativá | $19.900 |
 | Anywhere else | including the rest of Cundinamarca | WhatsApp only |
 
-Estimate: 2–4 días hábiles in every zone. Charged once per order, and
-**standard delivery is free from 2 boxes** (one address per order). Supplements
-(mismo día, día exacto) are still charged.
+Estimate: 2–4 días hábiles in every zone. **One standard delivery is charged
+per pair of boxes** (one address per order): 1–2 boxes pay it once, 3–4 twice,
+and so on. Supplements (mismo día, día exacto) are charged once per order.
 
 The buyer never picks a zone: they type their city in "Ciudad o municipio",
 with up to 6 suggestions, and the zone is deduced
@@ -234,7 +234,8 @@ count as Bogotá. A name found in several departments (Mosquera, Granada…) mus
 be picked from the list. Stored in `ventas.delivery_ciudad` as `"Bogotá"` or
 `"Chía, Cundinamarca"`.
 
-Until a city is recognised the tile reads "Desde $9.900" and the total carries
+Until a city is recognised the tile reads "Desde $9.900" (the Bogotá price for
+the chosen quantity) and the total carries
 no delivery. Payment is blocked, and `start` answers `OUT_OF_ZONE`, when the
 city is:
 
@@ -277,7 +278,7 @@ $6.900 is added to standard delivery ($16.800 for one box). Rules live in
   (Bogotá time). Otherwise the option stays visible but greyed out with
   "Disponible de lunes a sábado, antes de las 11:00 a. m."
 - Promise shown to the buyer: "Llega hoy antes de las 8:00 p. m."
-- Promo codes and free delivery cover standard delivery only: the supplement
+- Promo codes cover standard delivery only: the supplement
   (`SAME_DAY_EXTRA_COP`) is added afterwards. The order is saved as
   `ventas.delivery_speed = 'same_day'` and included in `delivery_price`.
 - `start` re-checks city and time; if the option is no longer available it
@@ -360,9 +361,9 @@ Promotional codes are used for:
 - campaigns
 - attribution
 
-Their only built-in benefit is free standard delivery: a valid code removes the
-zone price. From 2 boxes delivery is already free, so the code field is hidden
-and `start` does not consume a code. The test-price code is separate.
+Their only built-in benefit is free standard delivery: a valid code removes all
+the standard delivery of the order, whatever the quantity. The test-price code
+is separate.
 
 Only one promotion per purchase.
 
@@ -462,7 +463,7 @@ Total
 
 $208.900
 
-With 2 boxes delivery is free: the total is $398.000. The summary and the sticky bottom bar
+With 2 boxes delivery is still charged once: the total is $407.900. The summary and the sticky bottom bar
 share one calculation (`useDisplayPricing`), so they always show the same total.
 
 CTA
@@ -845,7 +846,7 @@ Validated
 
 ✓ Promotional codes
 
-✓ Delivery charged by zone, Bogotá and nearby municipalities only, free from 2 boxes (Dec 2026)
+✓ Delivery charged by zone, Bogotá and nearby municipalities only, one delivery per pair of boxes (Dec 2026)
 
 ✓ No account creation
 

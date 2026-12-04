@@ -9,11 +9,9 @@ import { formatPrice } from "@/utils/formatPrice"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import {
   DELIVERY_ESTIMATE,
-  DELIVERY_PRICE_COP,
-  FREE_DELIVERY_HINT,
+  SHARED_DELIVERY_HINT,
   OUT_OF_ZONE_MESSAGE,
   deliveryPriceFor,
-  hasFreeDelivery,
 } from "@/features/checkout/delivery"
 import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED, exactDayOptions } from "@/features/checkout/exactDay"
 import { formatDayName, formatStandardWindow } from "@/features/checkout/deliveryDates"
@@ -193,7 +191,6 @@ export default function CheckoutStep({ box }: Props) {
   const cityResult = resolveCity(city)
   const deliveryZone = deliveryZoneFor(city)
   const outOfZone = cityResult.status === "found" && cityResult.place.zone === "outside"
-  const freeDelivery = hasFreeDelivery(quantity)
 
   // Envío el mismo día : solo en Bogotá.
   const sameDayOffered = !outOfZone && (deliveryZone === null || deliveryZone === "bogota")
@@ -210,7 +207,7 @@ export default function CheckoutStep({ box }: Props) {
   // ESTIMATED PRICING
   // ======================
 
-  // Un código o 2 cajas ofrecen el envío estándar ; nunca un suplemento.
+  // Un código ofrece el envío estándar ; nunca un suplemento.
   // Sin zona elegida todavía no se suma ningún envío.
   const baseDelivery = deliveryZone ? deliveryPriceFor(deliveryZone, quantity) : 0
   const chosenExtra = sameDaySelected ? SAME_DAY_EXTRA_COP : exactDaySelected ? EXACT_DAY_EXTRA_COP : 0
@@ -227,8 +224,8 @@ export default function CheckoutStep({ box }: Props) {
   // Precio de una opción: el estándar de la zona más su suplemento. Sin zona
   // todavía, el suplemento se muestra solo (« +$5.900 »).
   const optionPrice = (supplement: number) => {
-    if (!deliveryZone && !freeDelivery) {
-      return supplement ? `+$${formatPrice(supplement)}` : `Desde $${formatPrice(DELIVERY_PRICE_COP.bogota)}`
+    if (!deliveryZone) {
+      return supplement ? `+$${formatPrice(supplement)}` : `Desde $${formatPrice(deliveryPriceFor("bogota", quantity))}`
     }
     const amount = baseDelivery + supplement
     return amount === 0 ? "Gratis" : `$${formatPrice(amount)}`
@@ -331,9 +328,7 @@ export default function CheckoutStep({ box }: Props) {
       // qu'une remise s'applique.
       if (activePromoCode && !data.promoApplied) {
         setPromo("", false)
-        if (data.promoWarning !== "NOT_NEEDED") {
-          alert("Tu código ya no es válido — continuamos sin el descuento.")
-        }
+        alert("Tu código ya no es válido — continuamos sin el descuento.")
       }
 
       setVentaId(data.ventaId)
@@ -378,8 +373,7 @@ export default function CheckoutStep({ box }: Props) {
     </>
   )
 
-  // El único beneficio de un código es el envío estándar: si ya es gratis, no se pide.
-  const promoBlock = freeDelivery ? null : promoApplied ? (
+  const promoBlock = promoApplied ? (
     <div className="text-xs text-green-700">✓ Código aplicado</div>
   ) : promoOpen ? (
     <div>
@@ -683,8 +677,8 @@ export default function CheckoutStep({ box }: Props) {
                 </p>
               )}
 
-              {!outOfZone && !freeDelivery && (
-                <p className="text-xs text-[#6B6B6B] px-1">{FREE_DELIVERY_HINT}</p>
+              {!outOfZone && (
+                <p className="text-xs text-[#6B6B6B] px-1">{SHARED_DELIVERY_HINT}</p>
               )}
             </div>
 

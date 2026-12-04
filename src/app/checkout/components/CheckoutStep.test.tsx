@@ -93,7 +93,7 @@ describe("<CheckoutStep /> — what the buyer sees", () => {
     expect(screen.getByRole("heading", { name: "Tu Vivabox" })).toBeTruthy()
     expect(screen.getByText("Vivabox × 3", { selector: "p" })).toBeTruthy()
     expect(screen.getAllByText("$597.000").length).toBeGreaterThan(0) // 3 × 199.000, subtotal and total
-    expect(screen.getByText("Gratis")).toBeTruthy()
+    expect(screen.getByText("Desde $19.800")).toBeTruthy()
     expect(screen.getByText("Según la ciudad")).toBeTruthy()
   })
 
@@ -441,12 +441,17 @@ describe("<CheckoutStep /> — delivery city", () => {
     }
   })
 
-  it("delivers for free from two boxes, and no longer asks for a code", async () => {
-    act(() => useCheckoutStore.getState().setQuantity(2))
+  it.each([
+    [2, "+$9.900", "$407.900"],
+    [3, "+$19.800", "$616.800"],
+  ])("charges one delivery per pair of boxes and still offers a code: %i boxes", async (quantity, delivery, total) => {
+    act(() => useCheckoutStore.getState().setQuantity(quantity))
     const u = await renderForm()
     await typeCity(u, "Bogotá")
-    expect(screen.getAllByText("$398.000").length).toBeGreaterThan(0)
-    expect(screen.queryByRole("button", { name: "¿Tienes un código promocional?" })).toBeNull()
+    expect(screen.getByText(delivery)).toBeTruthy()
+    expect(screen.getAllByText(total).length).toBeGreaterThan(0)
+    expect(screen.getByRole("button", { name: "¿Tienes un código promocional?" })).toBeTruthy()
+    expect(screen.getByText("Por cada 2 cajas a la misma dirección pagas un solo envío.")).toBeTruthy()
   })
 
   it("lists the options from the cheapest to the dearest", async () => {

@@ -434,7 +434,7 @@ Es válida durante 12 meses desde la compra.
 
 Todavía no.
 
-Por ahora enviamos en Bogotá ($9.900) y municipios cercanos ($14.900 o $19.900). Gratis desde 2 cajas.
+Por ahora enviamos en Bogotá ($9.900) y municipios cercanos ($14.900 o $19.900). Por cada 2 cajas a la misma dirección pagas un solo envío.
 
 ---
 

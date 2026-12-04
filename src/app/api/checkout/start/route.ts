@@ -5,7 +5,7 @@ import { reportSecurityEvent } from "@/services/securityAlert"
 import { isBaitCode } from "@/features/promotions/baitCodes"
 import { validatePromoCode } from "@/features/promotions/validatePromoCode"
 import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/promotions/testPriceCode"
-import { deliveryPriceFor, hasFreeDelivery } from "@/features/checkout/delivery"
+import { deliveryPriceFor } from "@/features/checkout/delivery"
 import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
 import { resolveCity } from "@/features/checkout/location"
 import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, isSameDayAvailable } from "@/features/checkout/sameDay"
@@ -135,7 +135,7 @@ export async function POST(req: Request) {
     }
 
     const subtotal = box.price * quantity
-    // Un envío por pedido ; gratis desde 2 cajas (ver delivery.ts).
+    // Un envío por cada 2 cajas (ver delivery.ts).
     const originalDeliveryPrice = delivery.type === "physical" && zone ? deliveryPriceFor(zone, quantity) : 0
     let deliveryPrice = originalDeliveryPrice
     let discount = 0
@@ -179,9 +179,6 @@ export async function POST(req: Request) {
         } else {
           promoWarning = "INVALID_CODE"
         }
-      } else if (delivery.type === "physical" && hasFreeDelivery(quantity)) {
-        // El envío ya es gratis: no se gasta el código.
-        promoWarning = "NOT_NEEDED"
       } else {
         const result = await validatePromoCode(supabase, normalizedPromo, buyer.email)
 

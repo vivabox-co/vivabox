@@ -120,16 +120,29 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
     expect(res.pricing).toEqual({ subtotal: PRICE, delivery, total: PRICE + delivery, discount: 0 })
   })
 
-  it("delivers for free from two boxes", async () => {
-    const res = await json(await start({ ...physical, quantity: 2 }))
-    expect(res.pricing).toEqual({ subtotal: PRICE * 2, delivery: 0, total: PRICE * 2, discount: 0 })
+  it.each([
+    [2, 14900],
+    [3, 29800],
+    [4, 29800],
+    [5, 44700],
+  ])("charges one delivery per pair of boxes: %i boxes", async (quantity, delivery) => {
+    const res = await json(await start({ ...physical, quantity }))
+    expect(res.pricing).toEqual({ subtotal: PRICE * quantity, delivery, total: PRICE * quantity + delivery, discount: 0 })
   })
 
-  it("does not spend a promo code when delivery is already free", async () => {
-    const res = await json(await start({ ...physical, quantity: 2, promoCode: "VIVA10" }))
-    expect(res).toMatchObject({ promoApplied: false, promoWarning: "NOT_NEEDED" })
-    expect(validatePromoCode).not.toHaveBeenCalled()
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ promo_code_input: null }))
+  it("lets a promo code cover all the standard delivery of a multi-box order", async () => {
+    const res = await json(await start({ ...physical, quantity: 3, promoCode: "VIVA10" }))
+    expect(res).toMatchObject({ promoApplied: true, promoWarning: null })
+    expect(res.pricing).toEqual({ subtotal: PRICE * 3, delivery: 0, total: PRICE * 3, discount: 29800 })
+  })
+
+  it("charges the same-day supplement once, whatever the number of deliveries", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-11-25T14:00:00Z")) // miércoles, 9:00 en Bogotá
+    const res = await json(
+      await start({ ...physical, quantity: 3, address: { ...physical.address, city: "Bogotá" }, delivery: { type: "physical", speed: "same_day" } })
+    )
+    expect(res.pricing.delivery).toBe(19800 + SAME_DAY_EXTRA_COP)
   })
 
   it("refuses a Cundinamarca town outside both rings", async () => {
@@ -275,9 +288,9 @@ describe("/api/checkout/start — exact-day delivery", () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: "exact_day", delivery_date: "2026-11-28" }))
   })
 
-  it("still charges the supplement when standard delivery is free", async () => {
-    const res = await json(await start(exact("2026-11-28", 2)))
-    expect(res.pricing).toMatchObject({ delivery: 5900 })
+  it("charges the supplement once on a multi-box order", async () => {
+    const res = await json(await start(exact("2026-11-28", 3)))
+    expect(res.pricing).toMatchObject({ delivery: 29800 + 5900 })
   })
 
   it.each([["too soon", "2026-11-27"], ["a Sunday", "2026-11-29"], ["too far", "2027-01-15"], ["missing", undefined]])(

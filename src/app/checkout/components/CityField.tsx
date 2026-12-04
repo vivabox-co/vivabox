@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { MessageCircle } from "lucide-react"
 
-import { DELIVERY_PRICE_COP, OUT_OF_ZONE_MESSAGE, hasFreeDelivery } from "@/features/checkout/delivery"
+import { OUT_OF_ZONE_MESSAGE, deliveryPriceFor } from "@/features/checkout/delivery"
 import { resolveCity, suggestPlaces, type Place } from "@/features/checkout/location"
 import { formatPrice } from "@/utils/formatPrice"
 import { whatsappLink } from "@/utils/whatsappLink"
@@ -112,7 +112,7 @@ export default function CityField({ value, quantity, onChange }: Props) {
         {place && place.zone !== "outside" && (
           <p>
             Envío {place.zone === "bogota" ? "en Bogotá" : `a ${place.name}`}:{" "}
-            {hasFreeDelivery(quantity) ? "gratis" : `$${formatPrice(DELIVERY_PRICE_COP[place.zone])}`}
+            ${formatPrice(deliveryPriceFor(place.zone, quantity))}
           </p>
         )}
         {place?.zone === "outside" && (
