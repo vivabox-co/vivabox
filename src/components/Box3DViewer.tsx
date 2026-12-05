@@ -45,7 +45,8 @@ function viewerStyle(desktop: boolean): React.CSSProperties {
 // stays on its axis; touch drags scroll the page vertically. This component is only mounted when the user asks for
 // 3D (and lazily, by the parent), so model-viewer and the GLB cost nothing for
 // everyone else.
-export default function Box3DViewer({ onLoaded }: { onLoaded?: () => void }) {
+// disableZoom: for spots where the wheel must keep scrolling the page (checkout).
+export default function Box3DViewer({ onLoaded, disableZoom = false }: { onLoaded?: () => void; disableZoom?: boolean }) {
   const [ready, setReady] = useState(false)
   const [mobile, setMobile] = useState<boolean | null>(null)
   const viewerRef = useRef<HTMLElement>(null)
@@ -131,6 +132,7 @@ export default function Box3DViewer({ onLoaded }: { onLoaded?: () => void }) {
       interaction-prompt="none"
       disable-pan=""
       disable-tap=""
+      disable-zoom={disableZoom ? "" : undefined}
       touch-action="pan-y"
       shadow-intensity="0"
       exposure="0.95"

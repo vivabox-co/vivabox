@@ -10,6 +10,8 @@ import { resolveCity } from "@/features/checkout/location"
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
+// The 3D engine needs WebGL, which jsdom doesn't have.
+vi.mock("@/components/Box3DViewer", () => ({ default: () => null }))
 vi.mock("next/image", () => ({
   // eslint-disable-next-line @next/next/no-img-element
   default: (props: { src: string; alt?: string }) => <img alt={props.alt ?? ""} src={props.src} />,

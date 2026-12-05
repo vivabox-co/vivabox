@@ -1060,12 +1060,13 @@ body {
   box-shadow: 0 -10px 24px var(--nm-dark);
 }
 
-/* Checkout — white theme, scoped to src/app/checkout/layout.tsx so the rest of
-   the site keeps the cream base. Cards are white on white and float on a wide,
-   soft shadow; inner panels and icon badges are neutral gray. Orange tint is
-   reserved for the selected option and the total (.vb-well). */
+/* Checkout — light theme, scoped to src/app/checkout/layout.tsx. The page uses
+   the off-white of the homepage "Todo en una sola caja." section
+   (--color-surface); white cards float on it with a wide, soft shadow; inner
+   panels and icon badges are neutral gray. Orange tint is reserved for the
+   selected option and the total (.vb-well). */
 .vb-checkout {
-  --color-base: #FFFFFF;
+  --color-base: var(--color-surface);
   --color-card: #FFFFFF;
   --nm-dark: rgba(24, 20, 15, 0.09);
   --nm-border: rgba(24, 20, 15, 0.07);

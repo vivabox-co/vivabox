@@ -1,6 +1,5 @@
 "use client"
 
-import Image from "next/image"
 import Link from "next/link"
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
@@ -18,6 +17,7 @@ import { formatDayName, formatStandardWindow } from "@/features/checkout/deliver
 import ExactDayPicker from "./ExactDayPicker"
 import { deliveryZoneFor, resolveCity } from "@/features/checkout/location"
 import CityField from "./CityField"
+import CheckoutBox3D from "./CheckoutBox3D"
 import {
   SAME_DAY_EXTRA_COP,
   SAME_DAY_SPEED,
@@ -432,7 +432,7 @@ export default function CheckoutStep({ box }: Props) {
       <div className="checkout-container">
         <div className="max-w-[1050px] mx-auto">
 
-        <Link href={`/cajas/${box.slug}`} className="text-sm text-[#6B6B6B] mb-3 inline-block">
+        <Link href={`/cajas/${box.slug}`} className="relative z-20 text-sm text-[#6B6B6B] mb-3 inline-block">
           ← Volver
         </Link>
 
@@ -442,16 +442,7 @@ export default function CheckoutStep({ box }: Props) {
           <div className="space-y-4 lg:space-y-6 lg:sticky lg:top-24 animate-step">
 
             <div className="flex items-center gap-3 lg:flex-col lg:items-start lg:gap-6">
-              {box.image && (
-                <Image
-                  src={box.image}
-                  alt="Caja Vivabox"
-                  width={420}
-                  height={420}
-                  priority
-                  className="w-[132px] h-[132px] sm:w-[160px] sm:h-[160px] lg:w-full lg:h-auto lg:max-w-[360px] lg:self-center object-contain shrink-0 -rotate-3 drop-shadow-[6px_10px_14px_rgba(24,20,15,0.2)]"
-                />
-              )}
+              {box.image && <CheckoutBox3D photo={box.image} />}
               <div className="min-w-0 space-y-2 lg:space-y-3">
                 <h1 className="text-[26px] lg:text-[40px] leading-[1.05] font-extrabold tracking-tight text-ink">
                   Tu Vivabox
