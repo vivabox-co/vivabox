@@ -40,10 +40,10 @@ export default function PersonalMessageForm({
   }, [mensaje])
 
   return (
-    <div className="vb-well p-5 space-y-4">
+    <div className="vb-card p-5 space-y-4">
       <div className="space-y-2">
         <div className="flex items-center gap-2.5">
-          <span className="shrink-0 w-9 h-9 rounded-full bg-white/70 flex items-center justify-center">
+          <span className="shrink-0 w-9 h-9 rounded-full bg-black/[0.04] flex items-center justify-center">
             <PenLine size={17} strokeWidth={2} className="text-primary" />
           </span>
           <p className="font-semibold text-ink">Dale tu toque personal</p>

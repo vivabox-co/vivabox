@@ -132,7 +132,7 @@ export default function ManualPaymentPanel({ ventaId, total }: { ventaId: string
         </div>
       )}
 
-      <div className="vb-well p-4 space-y-3">
+      <div className="vb-panel p-4 space-y-3">
         <CopyRow label="Monto exacto (COP)" value={String(total)} display={`$${formatPrice(total)}`} large />
         <div className="vb-divider-top pt-3">
           <CopyRow label="¿Sin cámara? Envía a la llave Bre-B" value={MANUAL_PAYMENT.llave} />

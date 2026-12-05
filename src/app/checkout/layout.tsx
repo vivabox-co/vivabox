@@ -9,7 +9,7 @@ export default function CheckoutLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen vb-surface-base relative">
+    <div className="vb-checkout min-h-screen vb-surface-base relative">
 
       <Navbar />
 

@@ -1060,6 +1060,49 @@ body {
   box-shadow: 0 -10px 24px var(--nm-dark);
 }
 
+/* Checkout — white theme, scoped to src/app/checkout/layout.tsx so the rest of
+   the site keeps the cream base. Cards are white on white and float on a wide,
+   soft shadow; inner panels and icon badges are neutral gray. Orange tint is
+   reserved for the selected option and the total (.vb-well). */
+.vb-checkout {
+  --color-base: #FFFFFF;
+  --color-card: #FFFFFF;
+  --nm-dark: rgba(24, 20, 15, 0.09);
+  --nm-border: rgba(24, 20, 15, 0.07);
+  --nm-dot-idle: #EEEEEE;
+}
+
+.vb-checkout .vb-card {
+  border-color: rgba(24, 20, 15, 0.05);
+  box-shadow: 0 8px 30px rgba(24, 20, 15, 0.11);
+}
+
+.vb-checkout .vb-panel {
+  background: #F7F7F7;
+}
+
+.vb-checkout .vb-tile-icon {
+  background: #F2F2F2;
+}
+
+.vb-checkout .vb-tile-radio {
+  border-color: #D4D4D4;
+}
+
+.vb-checkout .vb-well {
+  box-shadow: none;
+}
+
+.vb-checkout .vb-pill {
+  background: #FFFFFF;
+  border-color: rgba(24, 20, 15, 0.12);
+  color: var(--color-ink);
+}
+
+.vb-checkout .vb-btn-soft {
+  background: #FFFFFF;
+}
+
 } /* end @layer components */
 
 

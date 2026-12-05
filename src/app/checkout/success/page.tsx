@@ -245,7 +245,7 @@ function SuccessPageContent() {
 
         {payment === "verifying" && (
           <div className="text-center space-y-3">
-            <div className="mx-auto w-14 h-14 rounded-full bg-[#FFF4EC] flex items-center justify-center">
+            <div className="mx-auto w-14 h-14 rounded-full bg-black/[0.04] flex items-center justify-center">
               <Clock size={28} strokeWidth={2} className="text-primary" />
             </div>
             <div className="space-y-1.5">
@@ -255,7 +255,7 @@ function SuccessPageContent() {
                 Lo confirmamos nosotros mismos en Bancolombia. Mientras tanto, escribe tu mensaje personal: no tienes que esperar. Te escribimos por correo apenas lo veamos.
               </p>
             </div>
-            <div className="vb-well inline-block px-5 py-2.5 text-sm text-ink">
+            <div className="vb-panel inline-block !px-5 !py-2.5 text-sm text-ink">
               Referencia <span className="font-semibold tabular-nums">{reference}</span>
             </div>
           </div>
@@ -263,7 +263,7 @@ function SuccessPageContent() {
 
         {payment === "rejected" && (
           <div className="vb-card p-5 space-y-3 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-[#FFF4EC] flex items-center justify-center">
+            <div className="mx-auto w-12 h-12 rounded-full bg-black/[0.04] flex items-center justify-center">
               <AlertCircle size={26} strokeWidth={2} className="text-primary" />
             </div>
             <div className="space-y-1.5">
@@ -358,9 +358,9 @@ function SuccessPageContent() {
             )}
 
             {(phase === "saved" || phase === "already") && (
-              <div className="vb-well p-5 space-y-2">
+              <div className="vb-card p-5 space-y-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="shrink-0 w-9 h-9 rounded-full bg-white/70 flex items-center justify-center">
+                  <span className="shrink-0 w-9 h-9 rounded-full bg-black/[0.04] flex items-center justify-center">
                     <MessageCircle size={17} strokeWidth={2} className="text-primary" />
                   </span>
                   <p className="font-semibold text-ink">Tu mensaje personal</p>
