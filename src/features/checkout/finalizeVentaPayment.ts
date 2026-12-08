@@ -5,7 +5,8 @@ import { sendBuyerEmail } from "@/services/buyerEmail"
 import { sendExactDayAlertEmail, sendSameDayAlertEmail } from "@/services/email"
 import { completeVenta } from "@/features/checkout/completeVenta"
 import { EXACT_DAY_SPEED, exactDayMissed } from "@/features/checkout/exactDay"
-import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, sameDayOutcome } from "@/features/checkout/sameDay"
+import { isFreeRunToday } from "@/features/checkout/freeDelivery"
+import { SAME_DAY_SPEED, sameDayOutcome } from "@/features/checkout/sameDay"
 
 const ACTIVATION_VALIDITY_DAYS = 180 // 6 meses desde la compra (docs/01_product.md)
 const MAX_CODE_ATTEMPTS = 5
@@ -66,7 +67,7 @@ export async function finalizeVentaPayment(
     .update({ status: "paid", paid_at: new Date().toISOString() })
     .eq("id", ventaId)
     .in("status", ["reserved", "expired"])
-    .select("id, promo_code_input, buyer_email, delivery_type, delivery_speed, paid_at, quantity, buyer_name, buyer_phone, recipient_name, recipient_contact, delivery_direccion, delivery_ciudad, delivery_detalles")
+    .select("id, promo_code_input, buyer_email, delivery_type, delivery_speed, delivery_price, paid_at, quantity, buyer_name, buyer_phone, recipient_name, recipient_contact, delivery_direccion, delivery_ciudad, delivery_detalles")
 
   if (updateError) {
     console.error("FINALIZE VENTA UPDATE ERROR:", updateError)
@@ -135,7 +136,31 @@ export async function finalizeVentaPayment(
       city: venta.delivery_ciudad,
       addressExtra: venta.delivery_detalles,
       quantity: venta.quantity,
-      surcharge: SAME_DAY_EXTRA_COP,
+      // En Bogotá la ruta siguiente es gratis: se reembolsa todo el envío.
+      surcharge: venta.delivery_price,
+    })
+  }
+
+  // Pedido gratis de Bogotá pagado a tiempo un día de ruta: sale hoy, y sin
+  // este aviso nada lo distinguiría de los que esperan la ruta siguiente.
+  if (
+    venta.delivery_type === "physical" && !venta.delivery_speed && venta.delivery_price === 0 &&
+    venta.delivery_ciudad === "Bogotá" && isFreeRunToday(new Date(venta.paid_at))
+  ) {
+    await sendSameDayAlertEmail({
+      ventaId,
+      outcome: "on_time",
+      freeRun: true,
+      paidAt: venta.paid_at,
+      buyerName: venta.buyer_name,
+      buyerPhone: venta.buyer_phone,
+      recipientName: venta.recipient_name,
+      recipientContact: venta.recipient_contact,
+      address: venta.delivery_direccion,
+      city: venta.delivery_ciudad,
+      addressExtra: venta.delivery_detalles,
+      quantity: venta.quantity,
+      surcharge: 0,
     })
   }
 

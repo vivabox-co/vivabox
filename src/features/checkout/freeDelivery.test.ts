@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest"
+
+import { deliveryQuote, isFreeRunDate, isPaidSameDayAvailable, nextFreeRun } from "./freeDelivery"
+
+// Hora de Bogotá → Date.
+const bogota = (iso: string) => new Date(`${iso}:00-05:00`)
+
+describe("rutas gratis", () => {
+  it.each([
+    ["lunes 9:00", "2026-11-23T09:00", "2026-11-24"],
+    ["lunes 23:00", "2026-11-23T23:00", "2026-11-24"],
+    ["martes 10:59", "2026-11-24T10:59", "2026-11-24"],
+    ["martes 11:00", "2026-11-24T11:00", "2026-11-27"],
+    ["miércoles", "2026-11-25T09:00", "2026-11-27"],
+    ["jueves", "2026-11-26T15:00", "2026-11-27"],
+    ["viernes 10:00", "2026-11-27T10:00", "2026-11-27"],
+    ["viernes 15:00", "2026-11-27T15:00", "2026-12-01"],
+    ["sábado", "2026-11-28T09:00", "2026-12-01"],
+    ["domingo", "2026-11-29T09:00", "2026-12-01"],
+    ["martes festivo", "2026-12-08T09:00", "2026-12-11"],
+    ["viernes festivo (Navidad): jueves", "2026-12-23T09:00", "2026-12-24"],
+    ["ese jueves después de las 11", "2026-12-24T15:00", "2026-12-29"],
+  ])("%s", (_label, now, expected) => {
+    expect(nextFreeRun(bogota(now))).toBe(expected)
+  })
+
+  it("martes y viernes hábiles, o el jueves antes de un viernes festivo", () => {
+    expect(isFreeRunDate("2026-12-08")).toBe(false)
+    expect(isFreeRunDate("2026-12-09")).toBe(false)
+    expect(isFreeRunDate("2026-12-24")).toBe(true)
+    expect(isFreeRunDate("2026-12-10")).toBe(false)
+    expect(isFreeRunDate("2026-12-11")).toBe(true)
+  })
+
+  it("no cobra « hoy mismo » el día que la ruta gratis ya llega hoy", () => {
+    expect(isPaidSameDayAvailable(bogota("2026-11-24T09:00"))).toBe(false)
+    expect(isPaidSameDayAvailable(bogota("2026-11-25T09:00"))).toBe(true)
+  })
+})
+
+describe("deliveryQuote", () => {
+  const bog = { zone: "bogota", quantity: 1 } as const
+
+  it("es gratis en Bogotá en la ruta, también en una fecha elegida", () => {
+    expect(deliveryQuote(bog)).toEqual({ base: 0, extra: 0 })
+    expect(deliveryQuote({ ...bog, speed: "exact_day", date: "2026-11-27" })).toEqual({ base: 0, extra: 0 })
+  })
+
+  it("cobra otra fecha, « hoy mismo » y las demás zonas", () => {
+    expect(deliveryQuote({ ...bog, speed: "exact_day", date: "2026-11-28" })).toEqual({ base: 9900, extra: 5900 })
+    expect(deliveryQuote({ ...bog, speed: "same_day" })).toEqual({ base: 9900, extra: 6900 })
+    expect(deliveryQuote({ zone: "cercana", quantity: 1, speed: "exact_day", date: "2026-11-27" })).toEqual({ base: 14900, extra: 5900 })
+  })
+})

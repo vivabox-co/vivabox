@@ -4,6 +4,7 @@ import { escapeHtml, getResend } from "@/services/email"
 import { whatsappLink } from "@/utils/whatsappLink"
 import { SAME_DAY_SPEED, SAME_DAY_PROMISE, sameDayOutcome } from "@/features/checkout/sameDay"
 import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/checkout/exactDay"
+import { FREE_RUN_PAID_CUTOFF_MINUTES, nextFreeRun } from "@/features/checkout/freeDelivery"
 import { paymentReference } from "@/services/manualPayment"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
@@ -48,6 +49,7 @@ type Venta = {
   delivery_ciudad: string | null
   shipped_at: string | null
   delivery_speed: string | null
+  delivery_price?: number | null
   delivery_date?: string | null
   paid_at: string | null
   payment_method: string | null
@@ -134,6 +136,12 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
         ? "Tu pago llegó muy cerca del día de entrega que elegiste. Te escribimos enseguida para acordar la fecha."
         : `Elegiste el día de entrega: ${formatExactDay(date)}.`
 
+    // Ruta gratis de Bogotá: la fecha sale de la hora real del pago.
+    const freeRunParagraph =
+      isPhysical && !venta.delivery_speed && venta.delivery_price === 0 && venta.delivery_ciudad === "Bogotá" && venta.paid_at
+        ? `Tu envío gratis llega el ${formatExactDay(nextFreeRun(new Date(venta.paid_at), FREE_RUN_PAID_CUTOFF_MINUTES))}.`
+        : null
+
     return {
       subject: "Pago confirmado — gracias por regalar una Vivabox",
       title: "¡Pago confirmado!",
@@ -144,6 +152,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
           : "Tu Vivabox digital quedó registrada. Nosotros coordinamos todo.",
         ...(sameDayParagraph ? [sameDayParagraph] : []),
         ...(exactDayParagraph ? [exactDayParagraph] : []),
+        ...(freeRunParagraph ? [freeRunParagraph] : []),
       ],
       rows: summaryRows(venta),
     }
@@ -238,7 +247,7 @@ export async function sendBuyerEmail(
   try {
     const { data: venta, error } = await supabase
       .from("ventas")
-      .select("id, status, box_slug, quantity, buyer_name, buyer_email, total, delivery_type, recipient_name, delivery_ciudad, shipped_at, delivery_speed, paid_at, payment_method, transfer_reported_at")
+      .select("id, status, box_slug, quantity, buyer_name, buyer_email, total, delivery_type, recipient_name, delivery_ciudad, shipped_at, delivery_speed, delivery_price, paid_at, payment_method, transfer_reported_at")
       .eq("id", ventaId)
       .maybeSingle<Venta>()
 

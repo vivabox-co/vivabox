@@ -5,10 +5,10 @@ import { reportSecurityEvent } from "@/services/securityAlert"
 import { isBaitCode } from "@/features/promotions/baitCodes"
 import { validatePromoCode } from "@/features/promotions/validatePromoCode"
 import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/promotions/testPriceCode"
-import { deliveryPriceFor } from "@/features/checkout/delivery"
-import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
+import { deliveryQuote, isPaidSameDayAvailable } from "@/features/checkout/freeDelivery"
+import { EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
 import { resolveCity } from "@/features/checkout/location"
-import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, isSameDayAvailable } from "@/features/checkout/sameDay"
+import { SAME_DAY_SPEED } from "@/features/checkout/sameDay"
 import { checkRateLimits, getClientIp } from "@/utils/rateLimit"
 import { isValidEmail } from "@/utils/isValidEmail"
 
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
     // cru sur parole — l'UI peut avoir été ouverte avant l'heure limite.
     const sameDay = delivery.speed === SAME_DAY_SPEED
 
-    if (sameDay && (delivery.type !== "physical" || zone !== "bogota" || !isSameDayAvailable("Bogotá"))) {
+    if (sameDay && (delivery.type !== "physical" || zone !== "bogota" || !isPaidSameDayAvailable())) {
       return NextResponse.json({ ok: false, error: "SAME_DAY_UNAVAILABLE" })
     }
 
@@ -135,8 +135,18 @@ export async function POST(req: Request) {
     }
 
     const subtotal = box.price * quantity
-    // Un envío por cada 2 cajas (ver delivery.ts).
-    const originalDeliveryPrice = delivery.type === "physical" && zone ? deliveryPriceFor(zone, quantity) : 0
+    // Un envío por cada 2 cajas (ver delivery.ts) ; gratis en Bogotá los días
+    // de ruta (ver freeDelivery.ts).
+    const quote =
+      delivery.type === "physical" && zone
+        ? deliveryQuote({
+            zone,
+            quantity,
+            speed: sameDay ? SAME_DAY_SPEED : exactDay ? EXACT_DAY_SPEED : null,
+            date: exactDay ? delivery.date : null,
+          })
+        : { base: 0, extra: 0 }
+    const originalDeliveryPrice = quote.base
     let deliveryPrice = originalDeliveryPrice
     let discount = 0
     let chargedSubtotal = subtotal
@@ -193,8 +203,7 @@ export async function POST(req: Request) {
     }
 
     // Les suppléments s'ajoutent après les promos : un code ne les réduit pas.
-    if (sameDay) deliveryPrice += SAME_DAY_EXTRA_COP
-    if (exactDay) deliveryPrice += EXACT_DAY_EXTRA_COP
+    deliveryPrice += quote.extra
 
     const total = chargedSubtotal + deliveryPrice
 

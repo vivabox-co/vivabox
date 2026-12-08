@@ -110,8 +110,8 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
   })
 
   it.each([
-    ["suba", 9900],
-    ["Bogotá, Colombia", 9900],
+    ["suba", 0],
+    ["Bogotá, Colombia", 0],
     ["chia", 14900],
     ["La Calera", 14900],
     ["Zipaquirá", 19900],
@@ -256,6 +256,12 @@ describe("/api/checkout/start — same-day delivery", () => {
     expect(res.pricing).toMatchObject({ delivery: SAME_DAY_EXTRA_COP, discount: 9900 })
   })
 
+  it("records a code on a free Bogotá order, with nothing to discount", async () => {
+    const res = await json(await start({ ...sameDay, delivery: { type: "physical" }, promoCode: "VIVA10" }))
+    expect(res.pricing).toMatchObject({ delivery: 0, discount: 0 })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ promo_code_input: "VIVA10" }))
+  })
+
   it("is refused after the 11 a.m. cutoff", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-11-26T16:00:00Z"))
@@ -293,7 +299,7 @@ describe("/api/checkout/start — exact-day delivery", () => {
     expect(res.pricing).toMatchObject({ delivery: 29800 + 5900 })
   })
 
-  it.each([["too soon", "2026-11-27"], ["a Sunday", "2026-11-29"], ["too far", "2027-01-15"], ["missing", undefined]])(
+  it.each([["today", "2026-11-26"], ["a Sunday", "2026-11-29"], ["too far", "2027-01-15"], ["missing", undefined]])(
     "refuses a date that is %s",
     async (_label, date) => {
       expect(await json(await start(exact(date)))).toMatchObject({ error: "EXACT_DAY_UNAVAILABLE" })
@@ -301,10 +307,9 @@ describe("/api/checkout/start — exact-day delivery", () => {
     }
   )
 
-  it("moves the first date one working day after the 11 a.m. cutoff", async () => {
+  it("still offers tomorrow after the 11 a.m. cutoff", async () => {
     vi.setSystemTime(new Date("2026-11-26T16:00:00Z"))
-    expect(await json(await start(exact("2026-11-28")))).toMatchObject({ error: "EXACT_DAY_UNAVAILABLE" })
-    expect(await json(await start(exact("2026-11-30")))).toMatchObject({ ok: true })
+    expect(await json(await start(exact("2026-11-27")))).toMatchObject({ ok: true })
   })
 
   it("does not send the date column for other orders", async () => {

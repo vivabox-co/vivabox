@@ -209,6 +209,8 @@ type SameDayAlertParams = {
   addressExtra?: string | null
   quantity: number
   surcharge: number
+  // Ruta gratis que sale hoy (sin suplemento).
+  freeRun?: boolean
 }
 
 // Alerte interne pour un envío « mismo día » payé : l'équipe doit agir tout de
@@ -219,7 +221,7 @@ type SameDayAlertParams = {
 export async function sendSameDayAlertEmail(params: SameDayAlertParams) {
   const {
     ventaId, outcome, paidAt, buyerName, buyerPhone, recipientName, recipientContact,
-    address, city, addressExtra, quantity, surcharge,
+    address, city, addressExtra, quantity, surcharge, freeRun,
   } = params
 
   const paidLabel = new Date(paidAt).toLocaleString("es-CO", {
@@ -234,13 +236,15 @@ export async function sendSameDayAlertEmail(params: SameDayAlertParams) {
       ? "NO LLEGA HOY — pago fuera de hora"
       : outcome === "grace"
         ? "ENVÍO HOY — URGENTE (pago pasadas las 11:00 a. m., se entrega hoy igual)"
-        : "ENVÍO HOY — entregar antes de las 8:00 p. m."
+        : freeRun
+          ? "ENVÍO HOY — ruta gratis"
+          : "ENVÍO HOY — entregar antes de las 8:00 p. m."
 
   const color = outcome === "missed" ? "#B3261E" : "#E67705"
 
   const action =
     outcome === "missed"
-      ? `El cliente pagó fuera de la hora límite. Decidan: entregarla hoy de todas formas, o enviarla el próximo día hábil y reembolsar los $${surcharge.toLocaleString("es-CO")} del envío el mismo día. Avisen al cliente.`
+      ? `El cliente pagó fuera de la hora límite. Decidan: entregarla hoy de todas formas, o enviarla en la próxima ruta gratis y reembolsar los $${surcharge.toLocaleString("es-CO")} del envío el mismo día. Avisen al cliente.`
       : "Preparar la caja y entregarla al mensajero de inmediato."
 
   const html = `
@@ -254,7 +258,7 @@ export async function sendSameDayAlertEmail(params: SameDayAlertParams) {
         <li><strong>Recibe:</strong> ${escapeHtml(recipientName || buyerName)}${recipientContact ? ` — ${escapeHtml(recipientContact)}` : ""}</li>
         <li><strong>Dirección:</strong> ${escapeHtml(address || "—")}, ${escapeHtml(city || "—")}${addressExtra ? ` (${escapeHtml(addressExtra)})` : ""}</li>
       </ul>
-      <p style="color:#888;font-size:12px">Venta ID: ${ventaId} · delivery_speed = same_day</p>
+      <p style="color:#888;font-size:12px">Venta ID: ${ventaId} · ${freeRun ? "envío gratis de ruta" : "delivery_speed = same_day"}</p>
     </div>
   `
 

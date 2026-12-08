@@ -1,10 +1,8 @@
-// Opción « Día exacto » : el comprador elige la fecha de entrega, desde la
-// primera fecha del envío estándar (2 días hábiles desde el despacho, con la
-// hora límite) y hasta 30 días. Hábil = lunes a sábado sin
-// festivos. Fuente única de verdad: checkout, api/checkout/start y los correos.
+// Opción « Otra fecha » : el comprador elige la fecha de entrega, desde mañana
+// y hasta 30 días. Hábil = lunes a sábado sin festivos. Fuente única de verdad:
+// checkout, api/checkout/start y los correos.
 
 import { bogotaClock, isWorkingDay } from "./sameDay"
-import { standardWindow } from "./deliveryDates"
 
 // Suplemento sobre el envío estándar, en COP (ni los códigos ni el envío
 // gratis lo reducen).
@@ -25,13 +23,12 @@ function bogotaDate(now: Date): string {
 // Fechas disponibles ("YYYY-MM-DD"), en orden.
 export function exactDayOptions(now: Date = new Date()): string[] {
   const { year, month, day } = bogotaClock(now)
-  const earliest = standardWindow(now).from
   const options: string[] = []
   for (let offset = 1; offset <= MAX_CALENDAR_DAYS; offset++) {
     // 17:00Z = mediodía en Bogotá.
     const date = new Date(Date.UTC(year, month, day + offset, 17))
     if (!isWorkingDay(bogotaClock(date))) continue
-    if (isoOf(date) >= earliest) options.push(isoOf(date))
+    options.push(isoOf(date))
   }
   return options
 }
