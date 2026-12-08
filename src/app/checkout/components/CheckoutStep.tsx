@@ -10,16 +10,21 @@ import {
   DELIVERY_ESTIMATE,
   SHARED_DELIVERY_HINT,
   OUT_OF_ZONE_MESSAGE,
-  deliveryPriceFor,
 } from "@/features/checkout/delivery"
-import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED, exactDayOptions } from "@/features/checkout/exactDay"
+import {
+  FREE_DAYS_LABEL,
+  deliveryQuote,
+  isFreeRunDate,
+  isPaidSameDayAvailable,
+  nextFreeRun,
+} from "@/features/checkout/freeDelivery"
+import { EXACT_DAY_SPEED, exactDayOptions } from "@/features/checkout/exactDay"
 import { formatDayName, formatStandardWindow } from "@/features/checkout/deliveryDates"
 import ExactDayPicker from "./ExactDayPicker"
 import { deliveryZoneFor, resolveCity } from "@/features/checkout/location"
 import CityField from "./CityField"
 import CheckoutBox3D from "./CheckoutBox3D"
 import {
-  SAME_DAY_EXTRA_COP,
   SAME_DAY_SPEED,
   SAME_DAY_PROMISE,
   SAME_DAY_AVAILABILITY_HINT,
@@ -194,7 +199,7 @@ export default function CheckoutStep({ box }: Props) {
 
   // Envío el mismo día : solo en Bogotá.
   const sameDayOffered = !outOfZone && (deliveryZone === null || deliveryZone === "bogota")
-  const sameDayOpen = now !== null && isSameDayAvailable("Bogotá", now)
+  const sameDayOpen = now !== null && isPaidSameDayAvailable(now)
   const sameDayAvailable = deliveryZone === "bogota" && sameDayOpen
   const sameDaySelected = sameDay && sameDayAvailable
 
@@ -209,9 +214,11 @@ export default function CheckoutStep({ box }: Props) {
 
   // Un código ofrece el envío estándar ; nunca un suplemento.
   // Sin zona elegida todavía no se suma ningún envío.
-  const baseDelivery = deliveryZone ? deliveryPriceFor(deliveryZone, quantity) : 0
-  const chosenExtra = sameDaySelected ? SAME_DAY_EXTRA_COP : exactDaySelected ? EXACT_DAY_EXTRA_COP : 0
-  const extra = deliveryZone ? chosenExtra : 0
+  const speed = sameDaySelected ? SAME_DAY_SPEED : exactDaySelected ? EXACT_DAY_SPEED : null
+  const dateMissing = exactDaySelected && !selectedDate
+  const { base: baseDelivery, extra } = deliveryZone && !dateMissing
+    ? deliveryQuote({ zone: deliveryZone, quantity, speed, date: selectedDate })
+    : { base: 0, extra: 0 }
   const subtotal = box.price * quantity
   const estimatedPricing = {
     subtotal,
@@ -221,15 +228,21 @@ export default function CheckoutStep({ box }: Props) {
   }
   const { delivery, discount, displayTotal, hasBenefit } = useDisplayPricing(estimatedPricing)
 
-  // Precio de una opción: el estándar de la zona más su suplemento. Sin zona
-  // todavía, el suplemento se muestra solo (« +$5.900 »).
-  const optionPrice = (supplement: number) => {
-    if (!deliveryZone) {
-      return supplement ? `+$${formatPrice(supplement)}` : `Desde $${formatPrice(deliveryPriceFor("bogota", quantity))}`
-    }
-    const amount = baseDelivery + supplement
+  // Precio de una opción en la zona elegida. « Hoy mismo » solo existe en
+  // Bogotá, así que su precio se conoce antes de escribir la ciudad.
+  const optionPrice = (optionSpeed: string | null, date?: string) => {
+    const zone = deliveryZone ?? (optionSpeed === EXACT_DAY_SPEED ? null : "bogota")
+    if (!zone) return "Según la ciudad"
+    const quote = deliveryQuote({ zone, quantity, speed: optionSpeed, date })
+    const amount = quote.base + quote.extra
     return amount === 0 ? "Gratis" : `$${formatPrice(amount)}`
   }
+
+  // En Bogotá (o sin ciudad todavía) la opción normal es la ruta gratis.
+  const freeRoute = !outOfZone && (deliveryZone === null || deliveryZone === "bogota")
+  const freeRunDay = now ? formatDayName(nextFreeRun(now)) : null
+  // Día de ruta antes de las 11: la opción gratis ya llega hoy.
+  const freeToday = now !== null && isSameDayAvailable("Bogotá", now) && !sameDayOpen
 
   const missingFields: string[] = []
   if (!buyerName) missingFields.push("tu nombre")
@@ -278,7 +291,7 @@ export default function CheckoutStep({ box }: Props) {
           },
           delivery: {
             type: "physical",
-            speed: sameDaySelected ? SAME_DAY_SPEED : exactDaySelected ? EXACT_DAY_SPEED : null,
+            speed,
             ...(exactDaySelected && { date: selectedDate }),
           },
           destination: deliveryDestination,
@@ -601,49 +614,26 @@ export default function CheckoutStep({ box }: Props) {
                 />
                 <span className="vb-tile-icon"><Truck size={17} strokeWidth={1.85} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-ink">En {DELIVERY_ESTIMATE}</span>
+                  <span className="block text-sm font-bold text-ink">
+                    {!freeRoute ? `En ${DELIVERY_ESTIMATE}` : freeRunDay ? (freeToday ? `Hoy, ${freeRunDay}` : `El ${freeRunDay}`) : "Envío gratis"}
+                  </span>
                   <span className="block text-xs text-[#6B6B6B] mt-0.5">
-                    {outOfZone ? "No disponible para esta ciudad" : now ? formatStandardWindow(now) : "Envío estándar"}
+                    {outOfZone
+                      ? "No disponible para esta ciudad"
+                      : freeRoute
+                        ? `Gratis en Bogotá los ${FREE_DAYS_LABEL}`
+                        : now ? formatStandardWindow(now) : "Envío estándar"}
                   </span>
                 </span>
                 {!outOfZone && (
                   <span className="text-sm font-bold text-ink shrink-0">
-                    {optionPrice(0)}
+                    {optionPrice(null)}
                   </span>
                 )}
                 <TileRadio />
               </label>
 
-              {!outOfZone && (
-                <>
-                  <label className="vb-tile">
-                    <input
-                      type="radio"
-                      name="speed"
-                      checked={exactDaySelected}
-                      onChange={() => setExactDay(true)}
-                    />
-                    <span className="vb-tile-icon"><CalendarDays size={17} strokeWidth={1.85} /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-bold text-ink">El día que tú elijas</span>
-                      <span className="block text-xs text-[#6B6B6B] mt-0.5">
-                        {exactDates.length ? `Prográmalo desde el ${formatDayName(exactDates[0])}` : "Prográmalo con anticipación"}
-                      </span>
-                    </span>
-                    <span className="text-sm font-bold text-ink shrink-0">{optionPrice(EXACT_DAY_EXTRA_COP)}</span>
-                    <TileRadio />
-                  </label>
-                  {exactDaySelected && (
-                    <ExactDayPicker
-                      dates={exactDates}
-                      value={selectedDate}
-                      onChange={(date) => setExactDay(true, date)}
-                    />
-                  )}
-                </>
-              )}
-
-              {sameDayOffered ? (
+              {sameDayOffered && freeToday ? null : sameDayOffered ? (
                 <label className="vb-tile">
                   <input
                     type="radio"
@@ -659,13 +649,54 @@ export default function CheckoutStep({ box }: Props) {
                       {!sameDayOpen ? SAME_DAY_AVAILABILITY_HINT : deliveryZone ? SAME_DAY_PROMISE : "Para direcciones en Bogotá"}
                     </span>
                   </span>
-                  <span className="text-sm font-bold text-ink shrink-0">{optionPrice(SAME_DAY_EXTRA_COP)}</span>
+                  <span className="text-sm font-bold text-ink shrink-0">{optionPrice(SAME_DAY_SPEED)}</span>
                   <TileRadio />
                 </label>
               ) : (
                 <p className="text-xs text-[#6B6B6B] px-1">
                   La entrega hoy mismo solo está disponible en Bogotá.
                 </p>
+              )}
+
+              {!outOfZone && (
+                <>
+                  <label className="vb-tile">
+                    <input
+                      type="radio"
+                      name="speed"
+                      checked={exactDaySelected}
+                      // Se posa siempre en un día de pago ; un día gratis lo elige el
+                      // comprador en el calendario.
+                      onChange={() =>
+                        setExactDay(
+                          true,
+                          selectedDate && !isFreeRunDate(selectedDate)
+                            ? selectedDate
+                            : exactDates.find((date) => !isFreeRunDate(date)) ?? ""
+                        )
+                      }
+                    />
+                    <span className="vb-tile-icon"><CalendarDays size={17} strokeWidth={1.85} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-ink">Otra fecha</span>
+                      <span className="block text-xs text-[#6B6B6B] mt-0.5">
+                        {exactDaySelected && selectedDate
+                          ? `Llega el ${formatDayName(selectedDate)}`
+                          : "Elige el día en el calendario"}
+                      </span>
+                    </span>
+                    <span className="text-sm font-bold text-ink shrink-0">{optionPrice(EXACT_DAY_SPEED, exactDaySelected ? selectedDate : undefined)}</span>
+                    <TileRadio />
+                  </label>
+                  {exactDaySelected && (
+                    <ExactDayPicker
+                      dates={exactDates}
+                      value={selectedDate}
+                      isFree={deliveryZone === "bogota" ? isFreeRunDate : undefined}
+                      onChange={(date) => setExactDay(true, date)}
+                    />
+                  )}
+                </>
               )}
 
               {!outOfZone && (
@@ -682,7 +713,7 @@ export default function CheckoutStep({ box }: Props) {
                 </div>
                 <div className="flex justify-between">
                   <span>{sameDaySelected ? "Envío hoy mismo" : exactDaySelected ? "Envío el día elegido" : "Envío"}</span>
-                  <span>{deliveryZone ? (delivery > 0 ? `+$${formatPrice(delivery)}` : "Gratis") : outOfZone ? "No disponible" : "Según la ciudad"}</span>
+                  <span>{dateMissing ? "Elige la fecha" : deliveryZone ? (delivery > 0 ? `+$${formatPrice(delivery)}` : "Gratis") : outOfZone ? "No disponible" : "Según la ciudad"}</span>
                 </div>
                 {hasBenefit && (
                   <div className="flex justify-between text-green-700">

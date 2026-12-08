@@ -217,12 +217,20 @@ checkout UI and `POST /api/checkout/start`.
 
 | Zone | Municipalities | Standard delivery |
 |---|---|---|
-| Bogotá (`bogota`) | Bogotá D.C. and its localidades | $9.900 |
+| Bogotá (`bogota`) | Bogotá D.C. and its localidades | Free, Tuesdays and Fridays |
 | Petite ceinture (`cercana`) | Chía, Soacha, Cota, Funza, Mosquera, La Calera | $14.900 |
 | Grande ceinture (`alejada`) | Sopó, Cajicá, Tenjo, Madrid, Tabio, Zipaquirá, Tocancipá, Gachancipá, Sibaté, Bojacá, Facatativá | $19.900 |
 | Anywhere else | including the rest of Cundinamarca | WhatsApp only |
 
-Estimate: 2–4 días hábiles in every zone. **One standard delivery is charged
+**Bogotá has no paid standard delivery** (`freeDelivery.ts`): the default option
+is free on the next Tuesday or Friday run (same day if ordered before 11:00
+a. m.; 11:30 tolerance on payment). A holiday Friday moves the run to Thursday; a
+holiday Tuesday has no run. $9.900 remains the base of the paid
+Bogotá options. An exact day falling on a run date is free; "Hoy mismo" is
+closed when the free run already arrives today. Free standard orders keep
+`delivery_speed` null and `delivery_price` 0: the run date comes from `paid_at`.
+
+Estimate outside Bogotá: 2–4 días hábiles. **One standard delivery is charged
 per pair of boxes** (one address per order): 1–2 boxes pay it once, 3–4 twice,
 and so on. Supplements (mismo día, día exacto) are charged once per order.
 
@@ -234,9 +242,8 @@ count as Bogotá. A name found in several departments (Mosquera, Granada…) mus
 be picked from the list. Stored in `ventas.delivery_ciudad` as `"Bogotá"` or
 `"Chía, Cundinamarca"`.
 
-Until a city is recognised the tile reads "Desde $9.900" (the Bogotá price for
-the chosen quantity) and the total carries
-no delivery. Payment is blocked, and `start` answers `OUT_OF_ZONE`, when the
+Until a city is recognised the first tile shows the free Bogotá run and the
+total carries no delivery. Payment is blocked, and `start` answers `OUT_OF_ZONE`, when the
 city is:
 
 - outside the zone: "Por ahora solo enviamos en Bogotá y algunos municipios cercanos." plus a
@@ -258,12 +265,13 @@ Do not hardcode a delivery amount anywhere else.
 
 Three options, **cheapest first**, each titled by when the box arrives:
 
-1. "En 2–4 días hábiles" — standard, with the real window ("Llega entre sáb 5 y
+1. In Bogotá, "El <next run day>", free. Elsewhere "En 2–4 días hábiles", with the real window ("Llega entre sáb 5 y
    mié 9 de diciembre", `deliveryDates.ts`: counted from today before 11:00 a. m.
    on a working day, otherwise from the next one).
-2. "El día que tú elijas" — exact day: the next 5 dates as buttons, "Otra
-   fecha" opens the full list (`ExactDayPicker`).
-3. "Hoy mismo" — same day; greyed out when closed.
+2. "Hoy mismo" — same day; greyed out when closed, hidden when the free run
+   already arrives today.
+3. "Otra fecha" — exact day: unfolds a month calendar (`ExactDayPicker`), free
+   run dates in green in Bogotá.
 
 ---
 
@@ -290,7 +298,7 @@ Payment time decides what staff must do (`sameDayOutcome`, from `paid_at`):
 |---|---|---|
 | before 11:00 a. m. | `on_time` | "ENVÍO HOY" email |
 | 11:00–11:30 a. m. | `grace` — delivered today anyway | "ENVÍO HOY URGENTE" email |
-| after 11:30 a. m., Sunday or holiday | `missed` | "NO LLEGA HOY" email: staff decide (deliver anyway, or next working day + refund the $6.900 supplement) |
+| after 11:30 a. m., Sunday or holiday | `missed` | "NO LLEGA HOY" email: staff decide (deliver anyway, or next free run + refund the delivery paid) |
 
 The alert goes to `contact@vivabox.com.co` (`sendSameDayAlertEmail`), best
 effort. The buyer's "paid" email only promises "hoy" for `on_time`/`grace`; for
@@ -303,9 +311,8 @@ vivabox-operativo should show a prominent badge on any venta with
 
 ## Envío en día exacto (optional, +$5.900)
 
-Available in all three zones. The buyer picks a date: from the **first day of
-the standard window** (2 working days after dispatch, so one later after the
-11:00 a. m. cutoff) up to 30 days ahead (Monday to Saturday, no
+Available in all three zones. The buyer picks a date: from **tomorrow**
+up to 30 days ahead (Monday to Saturday, no
 Colombian holidays). Rules in `src/features/checkout/exactDay.ts`. Saved as
 `ventas.delivery_speed = 'exact_day'` + `ventas.delivery_date`; `start` answers
 `EXACT_DAY_UNAVAILABLE` for any other date. Staff get an email on payment, and

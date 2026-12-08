@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
+import { isFreeRunDate } from "@/features/checkout/freeDelivery"
 import { SAME_DAY_TOTAL_COP } from "@/features/checkout/sameDay"
 import { ZONE_MUNICIPIOS } from "@/features/checkout/delivery"
 import { resolveCity } from "@/features/checkout/location"
@@ -95,8 +96,8 @@ describe("<CheckoutStep /> — what the buyer sees", () => {
     expect(screen.getByRole("heading", { name: "Tu Vivabox" })).toBeTruthy()
     expect(screen.getByText("Vivabox × 3", { selector: "p" })).toBeTruthy()
     expect(screen.getAllByText("$597.000").length).toBeGreaterThan(0) // 3 × 199.000, subtotal and total
-    expect(screen.getByText("Desde $19.800")).toBeTruthy()
-    expect(screen.getByText("Según la ciudad")).toBeTruthy()
+    expect(screen.getByText("Gratis en Bogotá los martes y viernes")).toBeTruthy()
+    expect(screen.getAllByText("Según la ciudad").length).toBeGreaterThan(0)
   })
 
   it("puts the box in the store and fixes delivery to home delivery", () => {
@@ -393,7 +394,7 @@ describe("<CheckoutStep /> — same-day delivery", () => {
     await waitFor(() => expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("hoy mismo ya no está disponible")))
     expect(useCheckoutStore.getState().sameDay).toBe(false)
     expect(push).not.toHaveBeenCalled()
-    expect(screen.getAllByText("$208.900").length).toBeGreaterThan(0) // vuelve al envío estándar
+    expect(screen.getAllByText("$199.000").length).toBeGreaterThan(0) // vuelve a la ruta gratis
   })
 })
 
@@ -408,8 +409,8 @@ describe("<CheckoutStep /> — delivery city", () => {
     decodeURIComponent(screen.getByRole("link", { name: "Escríbenos por WhatsApp" }).getAttribute("href")!.split("?text=")[1])
 
   it.each([
-    ["Bogotá", "$208.900"],
-    ["Suba", "$208.900"],
+    ["Bogotá", "$199.000"],
+    ["Suba", "$199.000"],
     ["Chía", "$213.900"],
     ["Sopó", "$218.900"],
   ])("recognises %s and adds its delivery price", async (city, total) => {
@@ -444,39 +445,36 @@ describe("<CheckoutStep /> — delivery city", () => {
   })
 
   it.each([
-    [2, "+$9.900", "$407.900"],
-    [3, "+$19.800", "$616.800"],
+    [2, "+$14.900", "$412.900"],
+    [3, "+$29.800", "$626.800"],
   ])("charges one delivery per pair of boxes and still offers a code: %i boxes", async (quantity, delivery, total) => {
     act(() => useCheckoutStore.getState().setQuantity(quantity))
     const u = await renderForm()
-    await typeCity(u, "Bogotá")
+    await typeCity(u, "Chía")
     expect(screen.getByText(delivery)).toBeTruthy()
     expect(screen.getAllByText(total).length).toBeGreaterThan(0)
     expect(screen.getByRole("button", { name: "¿Tienes un código promocional?" })).toBeTruthy()
     expect(screen.getByText("Por cada 2 cajas a la misma dirección pagas un solo envío.")).toBeTruthy()
   })
 
-  it("lists the options from the cheapest to the dearest", async () => {
+  it("lists the free route, then today, then another date", async () => {
     const u = await renderForm()
     await typeCity(u, "Bogotá")
     const names = [...document.querySelectorAll('input[name="speed"]')].map((i) => i.closest("label")!.textContent)
-    expect(names[0]).toContain("$9.900")
-    expect(names[1]).toContain("$15.800")
-    expect(names[2]).toContain("$16.800")
+    expect(names[0]).toContain("Gratis")
+    expect(names[1]).toContain("Hoy mismo")
+    expect(names[2]).toContain("Otra fecha")
   })
 
-  it("asks for the date on an exact-day order and sends it", async () => {
+  it("lands another date on a paid day, and sends the one picked", async () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await fillSelf(u)
-    await u.click(screen.getByLabelText(/El día que tú elijas/))
-    await u.click(payButton())
-    expect(screen.getAllByText(/el día de entrega/)[0]).toBeTruthy()
-    expect(fetchMock).not.toHaveBeenCalled()
+    await u.click(screen.getByLabelText(/Otra fecha/))
+    const picked = useCheckoutStore.getState().exactDate
+    expect(picked).not.toBe("")
+    expect(isFreeRunDate(picked)).toBe(false)
 
-    await u.click(screen.getByRole("button", { name: "Otra fecha" }))
-    await u.selectOptions(screen.getByLabelText("Día de entrega"), "2026-12-10")
-    expect((screen.getByLabelText("Día de entrega") as HTMLSelectElement).value).toBe("2026-12-10")
     await u.click(screen.getByRole("button", { name: "sábado 28" }))
     expect(screen.getByText("+$15.800")).toBeTruthy()
     await u.click(payButton())
