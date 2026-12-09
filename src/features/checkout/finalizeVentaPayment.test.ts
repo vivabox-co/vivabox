@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/services/buyerEmail", () => ({ sendBuyerEmail: vi.fn() }))
-vi.mock("@/services/email", () => ({ sendSameDayAlertEmail: vi.fn() }))
+vi.mock("@/services/email", () => ({ sendSameDayAlertEmail: vi.fn(), sendExactDayAlertEmail: vi.fn() }))
 vi.mock("@/features/checkout/completeVenta", () => ({ completeVenta: vi.fn() }))
 
 import { finalizeVentaPayment } from "./finalizeVentaPayment"
@@ -48,5 +48,49 @@ describe("finalizeVentaPayment — amount guard", () => {
     const { client } = fakeSupabase({ data: null, error: new Error("db down") })
     const result = await finalizeVentaPayment(client, "v1", { amountInCents: 1, currency: "COP" })
     expect(result).toEqual({ ok: false, error: "SERVER_ERROR" })
+  })
+})
+
+describe("finalizeVentaPayment — ruta gratis", () => {
+  // Fake qui suit le parcours d'une venta physique payée : lecture du total,
+  // passage à 'paid', puis écriture de la date de ruta.
+  function paidFlow(venta: Record<string, unknown>) {
+    const writes: Record<string, unknown>[] = []
+    const client = {
+      from: () => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { total: 59900 }, error: null }) }) }),
+        update: (values: Record<string, unknown>) => {
+          writes.push(values)
+          const chain = {
+            eq: () => chain,
+            in: () => chain,
+            select: async () => ({ data: [{ ...venta }], error: null }),
+            then: (resolve: (v: unknown) => void) => resolve({ error: null }),
+          }
+          return chain
+        },
+      }),
+    }
+    return { client: client as unknown as SupabaseClient, writes }
+  }
+
+  const base = {
+    delivery_type: "physical",
+    delivery_price: 0,
+    delivery_ciudad: "Bogotá",
+    paid_at: "2026-12-09T02:24:22Z", // martes 8 dic, 21:24 en Bogotá
+    quantity: 4,
+  }
+
+  it("escribe la ruta del viernes 11 para un pago del martes en la noche", async () => {
+    const { client, writes } = paidFlow({ ...base, delivery_speed: "free_run" })
+    await finalizeVentaPayment(client, "v1", { amountInCents: 5990000, currency: "COP" })
+    expect(writes).toContainEqual({ delivery_speed: "free_run", delivery_date: "2026-12-11" })
+  })
+
+  it("no escribe fecha de ruta para un envío pagado fuera de Bogotá", async () => {
+    const { client, writes } = paidFlow({ ...base, delivery_speed: null, delivery_price: 15000, delivery_ciudad: "Chía" })
+    await finalizeVentaPayment(client, "v1", { amountInCents: 5990000, currency: "COP" })
+    expect(writes.some((w) => "delivery_date" in w)).toBe(false)
   })
 })

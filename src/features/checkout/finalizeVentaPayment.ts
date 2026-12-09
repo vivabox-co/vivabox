@@ -5,7 +5,7 @@ import { sendBuyerEmail } from "@/services/buyerEmail"
 import { sendExactDayAlertEmail, sendSameDayAlertEmail } from "@/services/email"
 import { completeVenta } from "@/features/checkout/completeVenta"
 import { EXACT_DAY_SPEED, exactDayMissed } from "@/features/checkout/exactDay"
-import { isFreeRunToday } from "@/features/checkout/freeDelivery"
+import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunToday, isFreeRunVenta } from "@/features/checkout/freeDelivery"
 import { SAME_DAY_SPEED, sameDayOutcome } from "@/features/checkout/sameDay"
 
 const ACTIVATION_VALIDITY_DAYS = 180 // 6 meses desde la compra (docs/01_product.md)
@@ -141,12 +141,22 @@ export async function finalizeVentaPayment(
     })
   }
 
+  const freeRun = isFreeRunVenta(venta)
+
+  // Ruta gratis : la fecha de la ruta queda escrita en la venta (trazabilidad,
+  // Raoul la muestra ; el correo la lee). Best-effort : nunca bloquea un pago.
+  if (freeRun) {
+    const { error: freeRunError } = await supabase
+      .from("ventas")
+      .update({ delivery_speed: FREE_RUN_SPEED, delivery_date: freeRunDateForPayment(new Date(venta.paid_at)) })
+      .eq("id", ventaId)
+
+    if (freeRunError) console.error("FREE RUN DATE UPDATE ERROR:", freeRunError)
+  }
+
   // Pedido gratis de Bogotá pagado a tiempo un día de ruta: sale hoy, y sin
   // este aviso nada lo distinguiría de los que esperan la ruta siguiente.
-  if (
-    venta.delivery_type === "physical" && !venta.delivery_speed && venta.delivery_price === 0 &&
-    venta.delivery_ciudad === "Bogotá" && isFreeRunToday(new Date(venta.paid_at))
-  ) {
+  if (freeRun && isFreeRunToday(new Date(venta.paid_at))) {
     await sendSameDayAlertEmail({
       ventaId,
       outcome: "on_time",
