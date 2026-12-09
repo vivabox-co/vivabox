@@ -8,6 +8,11 @@ import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, bogotaClock, isSameDayAvailable, is
 
 export const FREE_DAYS_LABEL = "martes y viernes"
 
+// Valor guardado en ventas.delivery_speed cuando el comprador elige la ruta
+// gratis ; la fecha de la ruta se escribe en ventas.delivery_date al pago
+// (Raoul la lee).
+export const FREE_RUN_SPEED = "free_run"
+
 // Hora límite para entrar en la ruta del mismo día ; un pago confirmado puede
 // llegar hasta las 11:30 (misma tolerancia que « mismo día »).
 const CUTOFF_MINUTES = 11 * 60
@@ -76,4 +81,24 @@ export function deliveryQuote({ zone, quantity, speed, date }: QuoteInput): { ba
     base: deliveryPriceFor(zone, quantity),
     extra: speed === SAME_DAY_SPEED ? SAME_DAY_EXTRA_COP : speed === EXACT_DAY_SPEED ? EXACT_DAY_EXTRA_COP : 0,
   }
+}
+
+type FreeRunVenta = {
+  delivery_type: string | null
+  delivery_speed: string | null
+  delivery_price?: number | null
+  delivery_ciudad: string | null
+}
+
+// ¿La venta va en la ruta gratis ? `free_run` desde que se guarda la opción ;
+// antes, la ruta se reconocía por un envío sin velocidad, gratis, en Bogotá.
+export function isFreeRunVenta(venta: FreeRunVenta): boolean {
+  if (venta.delivery_type !== "physical") return false
+  if (venta.delivery_speed === FREE_RUN_SPEED) return true
+  return !venta.delivery_speed && venta.delivery_price === 0 && venta.delivery_ciudad === "Bogotá"
+}
+
+// Fecha de la ruta para un pago confirmado en `paidAt` (la que se guarda).
+export function freeRunDateForPayment(paidAt: Date): string {
+  return nextFreeRun(paidAt, FREE_RUN_PAID_CUTOFF_MINUTES)
 }

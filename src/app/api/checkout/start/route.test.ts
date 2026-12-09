@@ -236,6 +236,21 @@ describe("/api/checkout/start — promo codes", () => {
   })
 })
 
+describe("/api/checkout/start — ruta gratis", () => {
+  const bogota = { ...physical, address: { ...physical.address, city: "Bogotá D.C." }, delivery: { type: "physical" } }
+
+  it("records the free run as the chosen option in Bogotá", async () => {
+    const res = await json(await start(bogota))
+    expect(res.pricing).toMatchObject({ delivery: 0 })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: "free_run", delivery_ciudad: "Bogotá" }))
+  })
+
+  it("records no option for a paid standard delivery outside Bogotá", async () => {
+    await json(await start(physical))
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: null }))
+  })
+})
+
 describe("/api/checkout/start — same-day delivery", () => {
   // 2026-11-26 is a Thursday. Bogotá is UTC-5, so 15:00Z = 10:00 and 16:00Z = 11:00.
   const bogotaMorning = new Date("2026-11-26T15:00:00Z")

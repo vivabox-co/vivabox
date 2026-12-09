@@ -227,8 +227,12 @@ is free on the next Tuesday or Friday run (same day if ordered before 11:00
 a. m.; 11:30 tolerance on payment). A holiday Friday moves the run to Thursday; a
 holiday Tuesday has no run. $9.900 remains the base of the paid
 Bogotá options. An exact day falling on a run date is free; "Hoy mismo" is
-closed when the free run already arrives today. Free standard orders keep
-`delivery_speed` null and `delivery_price` 0: the run date comes from `paid_at`.
+closed when the free run already arrives today. The free run is stored as
+`delivery_speed = 'free_run'` (written by `start`, `delivery_price` 0). When the
+payment is confirmed, `finalizeVentaPayment` writes the run date (computed from
+`paid_at`) to `delivery_date`, so the trace is fixed and Raoul can show it.
+Orders from before this change have `delivery_speed` null: they are still
+recognised (`isFreeRunVenta`).
 
 Estimate outside Bogotá: 2–4 días hábiles. **One standard delivery is charged
 per pair of boxes** (one address per order): 1–2 boxes pay it once, 3–4 twice,

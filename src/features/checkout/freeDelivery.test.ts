@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { deliveryQuote, isFreeRunDate, isPaidSameDayAvailable, nextFreeRun } from "./freeDelivery"
+import { deliveryQuote, freeRunDateForPayment, isFreeRunDate, isFreeRunVenta, isPaidSameDayAvailable, nextFreeRun } from "./freeDelivery"
 
 // Hora de Bogotá → Date.
 const bogota = (iso: string) => new Date(`${iso}:00-05:00`)
@@ -50,5 +50,21 @@ describe("deliveryQuote", () => {
     expect(deliveryQuote({ ...bog, speed: "exact_day", date: "2026-11-28" })).toEqual({ base: 9900, extra: 5900 })
     expect(deliveryQuote({ ...bog, speed: "same_day" })).toEqual({ base: 9900, extra: 6900 })
     expect(deliveryQuote({ zone: "cercana", quantity: 1, speed: "exact_day", date: "2026-11-27" })).toEqual({ base: 14900, extra: 5900 })
+  })
+})
+
+describe("isFreeRunVenta / freeRunDateForPayment", () => {
+  const base = { delivery_type: "physical", delivery_speed: null, delivery_price: 0, delivery_ciudad: "Bogotá" }
+
+  it("reconoce la opción guardada y las ventas anteriores sin opción", () => {
+    expect(isFreeRunVenta({ ...base, delivery_speed: "free_run" })).toBe(true)
+    expect(isFreeRunVenta(base)).toBe(true)
+    expect(isFreeRunVenta({ ...base, delivery_speed: "exact_day" })).toBe(false)
+    expect(isFreeRunVenta({ ...base, delivery_price: 15000 })).toBe(false)
+    expect(isFreeRunVenta({ ...base, delivery_type: "digital", delivery_speed: "free_run" })).toBe(false)
+  })
+
+  it("un pago del martes 8 de diciembre en la noche va a la ruta del viernes 11", () => {
+    expect(freeRunDateForPayment(new Date("2026-12-09T02:24:22Z"))).toBe("2026-12-11")
   })
 })

@@ -5,7 +5,7 @@ import { reportSecurityEvent } from "@/services/securityAlert"
 import { isBaitCode } from "@/features/promotions/baitCodes"
 import { validatePromoCode } from "@/features/promotions/validatePromoCode"
 import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/promotions/testPriceCode"
-import { deliveryQuote, isPaidSameDayAvailable } from "@/features/checkout/freeDelivery"
+import { FREE_RUN_SPEED, deliveryQuote, isPaidSameDayAvailable } from "@/features/checkout/freeDelivery"
 import { EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
 import { resolveCity } from "@/features/checkout/location"
 import { SAME_DAY_SPEED } from "@/features/checkout/sameDay"
@@ -146,6 +146,9 @@ export async function POST(req: Request) {
             date: exactDay ? delivery.date : null,
           })
         : { base: 0, extra: 0 }
+    // Ruta gratis de Bogotá (martes/viernes) : se guarda como opción elegida ;
+    // la fecha de la ruta se fija al pago (finalizeVentaPayment).
+    const freeRun = delivery.type === "physical" && zone === "bogota" && !sameDay && !exactDay
     const originalDeliveryPrice = quote.base
     let deliveryPrice = originalDeliveryPrice
     let discount = 0
@@ -221,7 +224,7 @@ export async function POST(req: Request) {
         buyer_phone: buyer.phone,
 
         delivery_type: delivery.type,
-        delivery_speed: sameDay ? SAME_DAY_SPEED : exactDay ? EXACT_DAY_SPEED : null,
+        delivery_speed: sameDay ? SAME_DAY_SPEED : exactDay ? EXACT_DAY_SPEED : freeRun ? FREE_RUN_SPEED : null,
         ...(exactDay && { delivery_date: delivery.date }),
 
         recipient_name: isPhysical ? (isRecipient ? recipient.name : buyer.name) : "",
