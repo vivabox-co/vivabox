@@ -6,10 +6,11 @@ import Link from "next/link"
 import { Package, CheckCircle2, Truck, Mail, Sparkles, Loader2, ArrowRight, MessageCircle, Clock, AlertCircle } from "lucide-react"
 import CheckoutProgress from "../CheckoutProgress"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
-import { HEART, MESSAGE_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow } from "@/features/checkout/personalMessage"
+import { MESSAGE_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow, signatureText } from "@/features/checkout/personalMessage"
 import { paymentReference } from "@/services/manualPayment"
 import { whatsappLink } from "@/utils/whatsappLink"
 import PersonalMessageForm from "../components/PersonalMessageForm"
+import PerBoxMessageForm, { resolveCaja, type CajaDraft } from "../components/PerBoxMessageForm"
 import MessageCardPreview from "../components/MessageCardPreview"
 
 type OrderSnapshot = {
@@ -19,7 +20,10 @@ type OrderSnapshot = {
   destinationContact: string
   address: string
   city: string
+  quantity: number
 }
+
+type SavedCard = { para?: string; mensaje: string; firma: string; corazon: boolean }
 
 // writing: form open · saved / already: message locked in · skipped: left empty
 type MessagePhase = "writing" | "saved" | "already" | "skipped"
@@ -60,7 +64,15 @@ function SuccessPageContent() {
   const [mensaje, setMensaje] = useState("")
   const [firma, setFirma] = useState("")
   const [corazon, setCorazon] = useState(false)
-  const [savedCard, setSavedCard] = useState<{ mensaje: string; firma: string; corazon: boolean } | null>(null)
+  // Une entrée par carte enregistrée (une seule en message commun).
+  const [savedCards, setSavedCards] = useState<SavedCard[] | null>(null)
+
+  // Plusieurs boîtes : un message pour toutes par défaut, ou un par boîte.
+  const [serverQuantity, setServerQuantity] = useState<number | null>(null)
+  const [perBox, setPerBox] = useState(false)
+  const [cajas, setCajas] = useState<CajaDraft[]>([])
+  const [showErrors, setShowErrors] = useState(false)
+  const [previewIndex, setPreviewIndex] = useState(0)
 
   const [loading, setLoading] = useState(false)
   const isSubmittingRef = useRef(false)
@@ -81,9 +93,28 @@ function SuccessPageContent() {
       destinationContact: isGift ? s.recipientPhone : s.buyerPhone,
       address: s.address,
       city: s.city,
+      quantity: s.ventaId === ventaId ? s.quantity : 1,
     })
     setFirma((s.buyerName || "").slice(0, SIGNATURE_MAX_LENGTH))
-  }, [hasHydrated])
+  }, [hasHydrated, ventaId])
+
+  // The number of boxes comes from the order itself: the cart is emptied once
+  // the payment is confirmed, and the Bre-B email link opens this page cold.
+  useEffect(() => {
+    if (!hasHydrated || !ventaId) return
+    let cancelled = false
+
+    fetch(`/api/checkout/message?ventaId=${encodeURIComponent(ventaId)}`)
+      .then(res => res.json())
+      .then(data => {
+        if (!cancelled && data.ok && Number.isInteger(data.quantity) && data.quantity > 0) setServerQuantity(data.quantity)
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+    }
+  }, [hasHydrated, ventaId])
 
   // The payment already completes the venta on its own; this call is only a
   // safety net (idempotent), then the checkout store is cleared. It waits for
@@ -137,28 +168,70 @@ function SuccessPageContent() {
     }
   }, [pending, ventaId, payment])
 
+  const quantity = serverQuantity ?? order?.quantity ?? 1
+  const common = { mensaje, firma, corazon }
+  const boxes = cajas.map(caja => resolveCaja(caja, common))
+  const missingPara = perBox && cajas.some(caja => !caja.para.trim())
+
+  function personalize() {
+    // Keep what was already typed per box if the buyer comes back to it.
+    setCajas(prev =>
+      Array.from({ length: quantity }, (_, i) => prev[i] ?? { para: "", mensaje: null, firma: null, corazon: null }),
+    )
+    setPreviewIndex(0)
+    setPerBox(true)
+  }
+
+  function updateCaja(index: number, patch: Partial<CajaDraft>) {
+    setCajas(prev => prev.map((caja, i) => (i === index ? { ...caja, ...patch } : caja)))
+  }
+
   // The message can only be written now, once: saving or skipping both lock it.
   async function handleMessage(withMessage: boolean) {
     if (isSubmittingRef.current || !ventaId) return
-    if (withMessage && messageOverflow(mensaje) > 0) return
+    const sendBoxes = withMessage && perBox
+    if (sendBoxes) {
+      if (missingPara) {
+        setShowErrors(true)
+        document.getElementById(`para-${cajas.findIndex(caja => !caja.para.trim()) + 1}`)?.focus()
+        return
+      }
+      if (boxes.some(box => messageOverflow(box.mensaje) > 0)) return
+    } else if (withMessage && messageOverflow(mensaje) > 0) return
 
     isSubmittingRef.current = true
     setLoading(true)
 
     try {
-      const text = withMessage ? mensaje.trim() : ""
-      const signature = text ? `${firma.trim()}${corazon ? ` ${HEART}` : ""}`.trim() : ""
+      const text = withMessage && !perBox ? mensaje.trim() : ""
+      const cards: SavedCard[] = sendBoxes
+        ? boxes.map(box => ({ para: box.para.trim(), mensaje: box.mensaje.trim(), firma: box.firma.trim(), corazon: box.corazon }))
+        : text
+          ? [{ mensaje: text, firma: firma.trim(), corazon }]
+          : []
+
+      const body = sendBoxes
+        ? {
+            ventaId,
+            cajas: cards.map(card => ({
+              para: card.para,
+              mensaje: card.mensaje,
+              de: card.mensaje ? signatureText(card.firma, card.corazon) : "",
+            })),
+          }
+        : { ventaId, mensaje: text, de: text ? signatureText(firma, corazon) : "" }
 
       const res = await fetch("/api/checkout/message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ventaId, mensaje: text, de: signature }),
+        body: JSON.stringify(body),
       })
       const data = await res.json()
 
       if (data.ok) {
-        if (text) {
-          setSavedCard({ mensaje: text, firma: firma.trim(), corazon })
+        if (cards.some(card => card.mensaje)) {
+          setSavedCards(cards)
+          setPreviewIndex(sendBoxes ? Math.max(0, cards.findIndex(card => card.mensaje)) : 0)
           setPhase("saved")
         } else {
           setPhase("skipped")
@@ -178,18 +251,34 @@ function SuccessPageContent() {
 
   const isGift = order?.isGift ?? false
   const writing = phase === "writing" && !!ventaId
-  const showCard = writing || savedCard !== null
+  const showCard = writing || savedCards !== null
   const reference = ventaId ? paymentReference(ventaId) : ""
   const comprobanteLink = whatsappLink(`Hola Vivabox, ya hice mi pago. Referencia ${reference}. Te envío el comprobante.`)
   const payHref = slug && useCheckoutStore.getState().ventaId === ventaId ? `/checkout/${slug}/pago` : "/cajas"
 
-  const tooLong = messageOverflow(mensaje) > 0
+  // Card shown in the preview: while writing, the common message or the chosen
+  // box; once saved, the saved card (or the chosen box).
+  const savedPerBox = (savedCards?.length ?? 0) > 1
+  const previewCards: SavedCard[] = writing
+    ? perBox
+      ? boxes
+      : [common]
+    : savedCards ?? []
+  const shownIndex = Math.min(previewIndex, Math.max(0, previewCards.length - 1))
+  const shownCard = previewCards[shownIndex] ?? { mensaje: "", firma: "", corazon: false }
+  const previewChoices = previewCards.length > 1
+    ? previewCards.map((card, i) => card.para?.trim() || `Caja ${i + 1}`)
+    : []
+
+  const tooLong = perBox
+    ? boxes.some(box => messageOverflow(box.mensaje) > 0)
+    : messageOverflow(mensaje) > 0
 
   const messageActions = (
     <div className="space-y-1">
       <button
         onClick={() => handleMessage(true)}
-        disabled={loading || !mensaje.trim() || tooLong}
+        disabled={loading || (!perBox && !mensaje.trim()) || tooLong}
         className="vb-btn-primary w-full h-12 disabled:opacity-60"
       >
         {loading ? (
@@ -199,7 +288,7 @@ function SuccessPageContent() {
           </>
         ) : (
           <>
-            Guardar mensaje
+            {perBox ? "Guardar mensajes" : "Guardar mensaje"}
             <ArrowRight size={18} strokeWidth={2} className="vb-cta-icon" />
           </>
         )}
@@ -207,8 +296,12 @@ function SuccessPageContent() {
 
       {tooLong && (
         <p className="text-xs text-accent-red text-center pt-1 lg:hidden">
-          Tu mensaje no cabe en la tarjeta: acórtalo un poco.
+          {perBox ? "Un mensaje no cabe en su tarjeta: acórtalo un poco." : "Tu mensaje no cabe en la tarjeta: acórtalo un poco."}
         </p>
+      )}
+
+      {showErrors && missingPara && (
+        <p className="text-xs text-accent-red text-center pt-1">Falta escribir para quién es alguna caja.</p>
       )}
 
       <button
@@ -216,7 +309,7 @@ function SuccessPageContent() {
         disabled={loading}
         className="w-full text-sm text-[#6B6B6B] py-1.5 hover:text-ink transition"
       >
-        Continuar sin mensaje
+        {perBox ? "Continuar sin mensajes" : "Continuar sin mensaje"}
       </button>
     </div>
   )
@@ -345,14 +438,26 @@ function SuccessPageContent() {
           <div className="space-y-6">
             {writing && (
               <>
-                <PersonalMessageForm
-                  mensaje={mensaje}
-                  firma={firma}
-                  corazon={corazon}
-                  onMensajeChange={setMensaje}
-                  onFirmaChange={setFirma}
-                  onCorazonChange={setCorazon}
-                />
+                {perBox ? (
+                  <PerBoxMessageForm
+                    cajas={cajas}
+                    common={common}
+                    showErrors={showErrors}
+                    onChange={updateCaja}
+                    onBackToCommon={() => setPerBox(false)}
+                  />
+                ) : (
+                  <PersonalMessageForm
+                    mensaje={mensaje}
+                    firma={firma}
+                    corazon={corazon}
+                    onMensajeChange={setMensaje}
+                    onFirmaChange={setFirma}
+                    onCorazonChange={setCorazon}
+                    quantity={quantity}
+                    onPersonalize={personalize}
+                  />
+                )}
                 <div className="hidden lg:block">{messageActions}</div>
               </>
             )}
@@ -363,13 +468,29 @@ function SuccessPageContent() {
                   <span className="shrink-0 w-9 h-9 rounded-full bg-black/[0.04] flex items-center justify-center">
                     <MessageCircle size={17} strokeWidth={2} className="text-primary" />
                   </span>
-                  <p className="font-semibold text-ink">Tu mensaje personal</p>
+                  <p className="font-semibold text-ink">{savedPerBox ? "Tus mensajes" : "Tu mensaje personal"}</p>
                 </div>
                 <p className="text-sm text-[#6B6B6B]">
-                  {phase === "saved"
-                    ? "Quedó guardado. Lo imprimiremos en la tarjeta que va dentro de la caja."
-                    : "Tu mensaje ya estaba guardado. Lo imprimiremos en la tarjeta que va dentro de la caja."}
+                  {phase === "already"
+                    ? "Tu mensaje ya estaba guardado. Lo imprimiremos en la tarjeta que va dentro de la caja."
+                    : savedPerBox
+                      ? "Quedaron guardados. Los imprimiremos en las tarjetas y marcaremos cada caja con su nombre."
+                      : quantity > 1
+                        ? `Quedó guardado. Lo imprimiremos en las ${quantity} tarjetas, una dentro de cada caja.`
+                        : "Quedó guardado. Lo imprimiremos en la tarjeta que va dentro de la caja."}
                 </p>
+                {savedPerBox && savedCards && (
+                  <ol className="divide-y divide-black/[0.06] pt-1">
+                    {savedCards.map((card, i) => (
+                      <li key={i} className="py-2.5 space-y-0.5">
+                        <p className="text-sm font-semibold text-ink">Caja {i + 1} · Para {card.para}</p>
+                        <p className="text-sm text-[#6B6B6B] line-clamp-2">
+                          {card.mensaje ? card.mensaje : "Sin mensaje: esta caja va sin tarjeta."}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             )}
 
@@ -389,10 +510,32 @@ function SuccessPageContent() {
 
           {showCard && (
             <div className="space-y-3 self-start">
+              {previewChoices.length > 1 && (
+                <div className="space-y-2">
+                  <p className="text-xs text-[#6B6B6B] text-center">Ver la tarjeta de:</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {previewChoices.map((label, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setPreviewIndex(i)}
+                        aria-pressed={i === shownIndex}
+                        className={`min-h-[40px] px-3.5 rounded-full text-[13px] font-semibold border transition ${
+                          i === shownIndex
+                            ? "bg-ink text-white border-ink"
+                            : "bg-card text-ink border-black/10 hover:border-black/25"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <MessageCardPreview
-                mensaje={writing ? mensaje.slice(0, MESSAGE_MAX_LENGTH) : savedCard?.mensaje ?? ""}
-                firma={writing ? firma : savedCard?.firma ?? ""}
-                corazon={writing ? corazon : savedCard?.corazon ?? false}
+                mensaje={shownCard.mensaje.slice(0, MESSAGE_MAX_LENGTH)}
+                firma={shownCard.firma}
+                corazon={shownCard.corazon}
               />
               <p className="text-xs text-[#6B6B6B] text-center">
                 {writing

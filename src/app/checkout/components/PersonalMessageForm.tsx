@@ -1,7 +1,7 @@
 "use client"
 
 import { useLayoutEffect, useRef } from "react"
-import { AlertCircle, PenLine } from "lucide-react"
+import { AlertCircle, Gift, PenLine, UsersRound } from "lucide-react"
 import { MESSAGE_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow } from "@/features/checkout/personalMessage"
 
 type Props = {
@@ -11,6 +11,10 @@ type Props = {
   onMensajeChange: (value: string) => void
   onFirmaChange: (value: string) => void
   onCorazonChange: (value: boolean) => void
+  // Commande de plusieurs boîtes : le message va dans toutes les cartes, et
+  // l'acheteur peut passer à un message par boîte.
+  quantity?: number
+  onPersonalize?: () => void
 }
 
 // Shared text metrics between the textarea and its highlight layer: both must
@@ -24,7 +28,10 @@ export default function PersonalMessageForm({
   onMensajeChange,
   onFirmaChange,
   onCorazonChange,
+  quantity = 1,
+  onPersonalize,
 }: Props) {
+  const several = quantity > 1
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const overflow = messageOverflow(mensaje)
   const tooLong = overflow > 0
@@ -49,8 +56,16 @@ export default function PersonalMessageForm({
           <p className="font-semibold text-ink">Dale tu toque personal</p>
         </div>
         <p className="text-sm text-[#6B6B6B]">
-          Escribe un mensaje para la tarjeta que va dentro de la caja. Este es el único momento para escribirlo.
+          {several
+            ? "Escribe el mensaje para las tarjetas que van dentro de las cajas. Este es el único momento para escribirlo."
+            : "Escribe un mensaje para la tarjeta que va dentro de la caja. Este es el único momento para escribirlo."}
         </p>
+        {several && (
+          <p className="flex items-center gap-2 rounded-[14px] bg-accent-tint px-3.5 py-2.5 text-[13px] text-[#7A3A00]">
+            <Gift size={16} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+            <span>Este mensaje irá en <strong>las {quantity} tarjetas</strong>.</span>
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -120,6 +135,16 @@ export default function PersonalMessageForm({
         />
         Añadir un corazón junto a tu firma
       </label>
+
+      {several && onPersonalize && (
+        <button type="button" onClick={onPersonalize} className="vb-btn-soft w-full min-h-[56px] px-4 py-3 !justify-start text-left">
+          <UsersRound size={20} strokeWidth={1.9} className="shrink-0" aria-hidden="true" />
+          <span className="flex flex-col">
+            <span className="text-[15px]">Personalizar cada caja</span>
+            <span className="text-[13px] font-normal text-[#6B6B6B]">Un mensaje y una firma distintos para cada persona.</span>
+          </span>
+        </button>
+      )}
     </div>
   )
 }

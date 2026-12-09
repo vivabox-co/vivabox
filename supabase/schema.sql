@@ -31,6 +31,7 @@ create table ventas (
   message_para text,
   message_de text,
   message_mensaje text,
+  message_cajas jsonb, -- un mensaje por caja: [{ "para", "mensaje", "de" }]
   delivery_direccion text,
   delivery_ciudad text,
   delivery_detalles text,
@@ -728,3 +729,13 @@ alter table activation_codes add constraint activation_codes_test_without_sale
 
 -- Envío en un « día exacto » elegido por el comprador (delivery_speed = 'exact_day').
 alter table ventas add column if not exists delivery_date date;
+
+-- Un mensaje por caja (pedido de varias cajas, opción « Personalizar cada caja »).
+-- La lista va en el orden de las cajas : [{ "para", "mensaje", "de" }]. En ese
+-- modo message_mensaje guarda además un texto legible con todas las cajas (para
+-- las herramientas del equipo que solo leen esa columna) y message_de queda
+-- vacío : cada caja lleva su propia firma.
+alter table ventas add column if not exists message_cajas jsonb;
+alter table ventas drop constraint if exists ventas_message_cajas_is_array;
+alter table ventas add constraint ventas_message_cajas_is_array
+  check (message_cajas is null or jsonb_typeof(message_cajas) = 'array');
