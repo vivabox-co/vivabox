@@ -204,6 +204,111 @@ describe("success page — personal message", () => {
   })
 })
 
+describe("success page — several boxes", () => {
+  const INFO = `/api/checkout/message?ventaId=${VENTA}`
+  const fourBoxes = () => answers({ [INFO]: { ok: true, quantity: 4 } })
+  const button = (name: string) => screen.getAllByRole("button", { name })[0] as HTMLButtonElement
+  const COMMON = "Feliz Navidad"
+
+  async function personalize(u: ReturnType<typeof userEvent.setup>) {
+    await u.type(await screen.findByLabelText("Tu mensaje"), COMMON)
+    await u.click(await screen.findByRole("button", { name: /Personalizar cada caja/ }))
+  }
+
+  it("asks the order for its number of boxes, even once the cart is empty", async () => {
+    fourBoxes()
+    storeAfterPayment()
+    render(<SuccessPage />)
+    expect(await screen.findByText("las 4 tarjetas")).toBeTruthy()
+    expect(screen.getByRole("button", { name: /Personalizar cada caja/ })).toBeTruthy()
+    expect(callsTo(INFO)).toBe(1)
+  })
+
+  it("does not offer one message per box for a single box", async () => {
+    storeAfterPayment()
+    render(<SuccessPage />)
+    await screen.findByLabelText("Tu mensaje")
+    expect(screen.queryByRole("button", { name: /Personalizar cada caja/ })).toBeNull()
+  })
+
+  it("starts every box with the common message, and saves one card per box", async () => {
+    const u = userEvent.setup()
+    fourBoxes()
+    storeAfterPayment()
+    render(<SuccessPage />)
+    await personalize(u)
+
+    const messages = screen.getAllByLabelText("Mensaje") as HTMLTextAreaElement[]
+    expect(messages.map(m => m.value)).toEqual([COMMON, COMMON, COMMON, COMMON])
+    expect(screen.getAllByText("Mensaje común")).toHaveLength(4)
+
+    const names = screen.getAllByLabelText("Para *")
+    for (const [i, name] of ["Mamá", "Luis", "Rosa", "Jorge"].entries()) await u.type(names[i], name)
+    await u.clear(messages[1])
+    await u.type(messages[1], "Para tu viaje")
+    const signatures = screen.getAllByLabelText("De parte de")
+    await u.clear(signatures[1])
+    await u.type(signatures[1], "Ana y Pedro")
+    await u.clear(messages[3]) // no card for this one
+    expect(screen.getAllByText("Personalizado")).toHaveLength(2)
+
+    await u.click(button("Guardar mensajes"))
+    expect(await screen.findByText(/Quedaron guardados/)).toBeTruthy()
+    expect(bodyOf("/api/checkout/message")).toEqual({
+      ventaId: VENTA,
+      cajas: [
+        { para: "Mamá", mensaje: COMMON, de: "Ana Pérez" },
+        { para: "Luis", mensaje: "Para tu viaje", de: "Ana y Pedro" },
+        { para: "Rosa", mensaje: COMMON, de: "Ana Pérez" },
+        { para: "Jorge", mensaje: "", de: "" },
+      ],
+    })
+    expect(screen.getByText("Caja 2 · Para Luis")).toBeTruthy()
+    expect(screen.getByText("Sin mensaje: esta caja va sin tarjeta.")).toBeTruthy()
+  })
+
+  it("needs a name for every box before saving", async () => {
+    const u = userEvent.setup()
+    fourBoxes()
+    storeAfterPayment()
+    render(<SuccessPage />)
+    await personalize(u)
+    await u.type(screen.getAllByLabelText("Para *")[0], "Mamá")
+    await u.click(button("Guardar mensajes"))
+
+    expect(screen.getAllByText("Escribe para quién es esta caja.")).toHaveLength(3)
+    expect(callsTo("/api/checkout/message")).toBe(0)
+  })
+
+  it("shows the card of the box the buyer picks", async () => {
+    const u = userEvent.setup()
+    fourBoxes()
+    storeAfterPayment()
+    render(<SuccessPage />)
+    await personalize(u)
+    await u.type(screen.getAllByLabelText("Para *")[1], "Luis")
+    const second = screen.getAllByLabelText("Mensaje")[1]
+    await u.clear(second)
+    await u.type(second, "Solo para Luis")
+    await u.click(screen.getByRole("button", { name: "Luis" }))
+    expect(screen.getByTestId("card").textContent).toBe("Solo para Luis|Ana Pérez|false")
+  })
+
+  it("can go back to one message for all, which saves as before", async () => {
+    const u = userEvent.setup()
+    fourBoxes()
+    storeAfterPayment()
+    render(<SuccessPage />)
+    await personalize(u)
+    await u.click(screen.getByRole("button", { name: /Volver a un solo mensaje para todas/ }))
+    expect((screen.getByLabelText("Tu mensaje") as HTMLTextAreaElement).value).toBe(COMMON)
+
+    await u.click(button("Guardar mensaje"))
+    expect(await screen.findByText(/Lo imprimiremos en las 4 tarjetas/)).toBeTruthy()
+    expect(bodyOf("/api/checkout/message")).toEqual({ ventaId: VENTA, mensaje: COMMON, de: "Ana Pérez" })
+  })
+})
+
 describe("success page — Bre-B payment under review", () => {
   beforeEach(() => {
     search.value = `ventaId=${VENTA}&pending=1&slug=vivabox`

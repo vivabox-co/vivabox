@@ -682,6 +682,25 @@ It should never block payment.
 
 ---
 
+Several boxes in one order
+
+By default, one message goes on every card ("Este mensaje irá en las N tarjetas").
+
+Below the form, "Personalizar cada caja" opens one block per box on the same page:
+
+- Para (required): who the box is for. The team marks each box with this name.
+- Mensaje: pre-filled with the common message, tagged "Mensaje común" until edited ("Personalizado", with "Volver al mensaje común").
+- De parte de + heart: one signature per box, pre-filled with the common one.
+- A box left without message ships without a card.
+
+"Volver a un solo mensaje para todas" returns to the common message; what was typed per box is kept if the buyer comes back.
+
+The preview shows one card at a time, with a chip per box to switch.
+
+Storage: `ventas.message_cajas` (jsonb, one `{ para, mensaje, de }` per box, in order). `message_mensaje` also gets a readable text of every box, so team tools that only read that column (Raoul) still show everything; `message_de` stays empty. Same write-once lock as the single message. The number of boxes comes from `GET /api/checkout/message?ventaId=` (the cart is empty after payment).
+
+---
+
 # Screen 3B
 
 Final Confirmation
