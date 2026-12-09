@@ -29,25 +29,31 @@ type Props = {
   common: CommonMessage
   showErrors: boolean
   onChange: (index: number, patch: Partial<CajaDraft>) => void
-  onBackToCommon: () => void
+  onBackToCommon?: () => void
+  // Page spéciale (/mensajes) : pas de message commun, texte d'intro propre.
+  standalone?: boolean
 }
 
-export default function PerBoxMessageForm({ cajas, common, showErrors, onChange, onBackToCommon }: Props) {
+export default function PerBoxMessageForm({ cajas, common, showErrors, onChange, onBackToCommon, standalone = false }: Props) {
   return (
     <div className="space-y-4">
       <div className="vb-card p-5 space-y-2">
         <p className="font-semibold text-ink">Dale tu toque personal</p>
         <p className="text-sm text-[#6B6B6B]">
-          Cada caja lleva su propia tarjeta. Ya pusimos tu mensaje en las {cajas.length}: cambia solo las que quieras. Este es el único momento para escribirlos.
+          {standalone
+            ? `Cada caja lleva su propia tarjeta: escribe para quién es y qué quieres decirle. Tienes ${cajas.length} cajas. Este es el único momento para escribirlos.`
+            : `Cada caja lleva su propia tarjeta. Ya pusimos tu mensaje en las ${cajas.length}: cambia solo las que quieras. Este es el único momento para escribirlos.`}
         </p>
-        <button
-          type="button"
-          onClick={onBackToCommon}
-          className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[#A84A00] hover:text-ink transition"
-        >
-          <RotateCcw size={15} strokeWidth={2.2} aria-hidden="true" />
-          Volver a un solo mensaje para todas
-        </button>
+        {!standalone && onBackToCommon && (
+          <button
+            type="button"
+            onClick={onBackToCommon}
+            className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[#A84A00] hover:text-ink transition"
+          >
+            <RotateCcw size={15} strokeWidth={2.2} aria-hidden="true" />
+            Volver a un solo mensaje para todas
+          </button>
+        )}
       </div>
 
       {cajas.map((caja, i) => {
@@ -62,13 +68,15 @@ export default function PerBoxMessageForm({ cajas, common, showErrors, onChange,
             <div className="flex items-center gap-2.5">
               <span className="shrink-0 w-8 h-8 rounded-full bg-ink text-white text-[13px] font-bold flex items-center justify-center">{n}</span>
               <p className="font-semibold text-ink">Caja {n}</p>
-              <span
-                className={`ml-auto px-2.5 py-1 rounded-full text-xs font-semibold ${
-                  custom ? "bg-[#EAF3D8] text-[#3F6309]" : "bg-black/[0.05] text-[#6B6B6B]"
-                }`}
-              >
-                {custom ? "Personalizado" : "Mensaje común"}
-              </span>
+              {!standalone && (
+                <span
+                  className={`ml-auto px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    custom ? "bg-[#EAF3D8] text-[#3F6309]" : "bg-black/[0.05] text-[#6B6B6B]"
+                  }`}
+                >
+                  {custom ? "Personalizado" : "Mensaje común"}
+                </span>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -110,7 +118,7 @@ export default function PerBoxMessageForm({ cajas, common, showErrors, onChange,
                     </span>
                   ) : !value.mensaje.trim() ? (
                     "Sin mensaje, esta caja va sin tarjeta."
-                  ) : custom ? (
+                  ) : custom && !standalone ? (
                     <button
                       type="button"
                       onClick={() => onChange(i, { mensaje: null })}

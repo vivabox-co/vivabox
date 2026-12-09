@@ -739,3 +739,12 @@ alter table ventas add column if not exists message_cajas jsonb;
 alter table ventas drop constraint if exists ventas_message_cajas_is_array;
 alter table ventas add constraint ventas_message_cajas_is_array
   check (message_cajas is null or jsonb_typeof(message_cajas) = 'array');
+
+-- Lien secret pour que une cliente écrive (ou réécrive) ses messages par caja
+-- après coup (/mensajes/[jeton]). Généré par scripts/mensajes-link.mts ; usage
+-- unique : message_token_used_at se remplit à l'envoi. Aucune policy publique :
+-- seules les routes serveur (service_role) y touchent.
+alter table ventas add column if not exists message_token text;
+alter table ventas add column if not exists message_token_expires_at timestamptz;
+alter table ventas add column if not exists message_token_used_at timestamptz;
+create unique index if not exists ventas_message_token_key on ventas (message_token) where message_token is not null;

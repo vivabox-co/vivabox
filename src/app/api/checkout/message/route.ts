@@ -2,9 +2,9 @@ import { NextResponse } from "next/server"
 import { getSupabase } from "@/services/supabase"
 import {
   MESSAGE_MAX_LENGTH,
-  PARA_MAX_LENGTH,
   SIGNATURE_MAX_LENGTH,
   cajasSummaryText,
+  cleanCajas,
   type CajaMensaje,
 } from "@/features/checkout/personalMessage"
 
@@ -71,14 +71,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: "INVALID_CAJAS" })
       }
 
-      const list: CajaMensaje[] = cajas.map((caja: Record<string, unknown> | null) => {
-        const text = clean(caja?.mensaje, MESSAGE_MAX_LENGTH)
-        return {
-          para: clean(caja?.para, PARA_MAX_LENGTH),
-          mensaje: text,
-          de: text ? clean(caja?.de, SIGNATURE_MAX_LENGTH + 2) : "",
-        }
-      })
+      const list: CajaMensaje[] = cleanCajas(cajas)
 
       if (list.some(caja => !caja.para)) {
         return NextResponse.json({ ok: false, error: "MISSING_PARA" })

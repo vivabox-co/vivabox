@@ -38,3 +38,29 @@ export function cajasSummaryText(cajas: CajaMensaje[]): string {
     })
     .join("\n\n")
 }
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : ""
+}
+
+// Nettoie la liste reçue du navigateur (une entrée par boîte). Une boîte sans
+// message part sans carte, donc sans signature.
+export function cleanCajas(raw: unknown[]): CajaMensaje[] {
+  return raw.map(item => {
+    const caja = (item ?? {}) as Record<string, unknown>
+    const text = cleanText(caja.mensaje, MESSAGE_MAX_LENGTH)
+    return {
+      para: cleanText(caja.para, PARA_MAX_LENGTH),
+      mensaje: text,
+      de: text ? cleanText(caja.de, SIGNATURE_MAX_LENGTH + 2) : "",
+    }
+  })
+}
+
+// Inverse de signatureText : sépare la signature enregistrée ("Camilo ♡") en
+// nom et cœur, pour pré-remplir le formulaire.
+export function splitSignature(de: string): { firma: string; corazon: boolean } {
+  const corazon = de.trim().endsWith(HEART)
+  const firma = corazon ? de.trim().slice(0, -HEART.length).trim() : de.trim()
+  return { firma, corazon }
+}
