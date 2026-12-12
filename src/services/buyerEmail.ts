@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { boxes } from "@/data/boxes"
 import { escapeHtml, getResend } from "@/services/email"
+import { reportBuyerEmailFailure } from "@/services/buyerEmailAlert"
 import { whatsappLink } from "@/utils/whatsappLink"
 import { SAME_DAY_SPEED, SAME_DAY_PROMISE, sameDayOutcome } from "@/features/checkout/sameDay"
 import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/checkout/exactDay"
@@ -286,6 +287,7 @@ export async function sendBuyerEmail(
 
     if (error || !venta) {
       console.error("BUYER EMAIL LOOKUP ERROR:", error ?? `venta ${ventaId} not found`)
+      await reportBuyerEmailFailure(supabase, ventaId, kind, "lookup")
       return false
     }
 
@@ -317,6 +319,7 @@ export async function sendBuyerEmail(
 
     if (!EMAIL_RE.test(to)) {
       console.warn(`BUYER EMAIL SKIPPED: invalid buyer_email on venta=${ventaId}`)
+      await reportBuyerEmailFailure(supabase, ventaId, kind, "address")
       return false
     }
 
@@ -345,12 +348,14 @@ export async function sendBuyerEmail(
 
     if (sendError) {
       console.error("BUYER EMAIL SEND ERROR:", sendError)
+      await reportBuyerEmailFailure(supabase, ventaId, kind, "send")
       return false
     }
 
     return true
   } catch (error) {
     console.error("BUYER EMAIL ERROR:", error)
+    await reportBuyerEmailFailure(supabase, ventaId, kind, "send")
     return false
   }
 }

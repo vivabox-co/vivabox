@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { sendBuyerEmail } = vi.hoisted(() => ({ sendBuyerEmail: vi.fn() }))
+const { sendBuyerEmail, reportBuyerEmailFailure } = vi.hoisted(() => ({ sendBuyerEmail: vi.fn(), reportBuyerEmailFailure: vi.fn() }))
+vi.mock("@/services/buyerEmailAlert", () => ({ reportBuyerEmailFailure }))
 vi.mock("@/services/supabase", () => ({ getSupabase: () => ({}) }))
 vi.mock("@/services/buyerEmail", () => ({ sendBuyerEmail }))
 
@@ -44,6 +45,21 @@ describe("/api/internal/buyer-email — authentication", () => {
     expect((await call({ ventaId: ID, kind: "paid" }, "")).status).toBe(401)
     expect((await call({ ventaId: ID, kind: "paid" }, "anything")).status).toBe(401)
     expect(sendBuyerEmail).not.toHaveBeenCalled()
+  })
+})
+
+describe("/api/internal/buyer-email — alerting the team", () => {
+  it("reports a call with a wrong secret, with the order and the email concerned", async () => {
+    await call({ ventaId: ID, kind: "paid" }, "wrong")
+    expect(reportBuyerEmailFailure).toHaveBeenCalledWith({}, ID, "paid", "unauthorized")
+  })
+
+  it.each([
+    ["no secret header", { ventaId: ID, kind: "paid" }, null],
+    ["a payload that is not ours", { ventaId: "x", kind: "paid" }, "wrong"],
+  ])("stays silent for %s", async (_label, payload, secret) => {
+    await call(payload, secret)
+    expect(reportBuyerEmailFailure).not.toHaveBeenCalled()
   })
 })
 

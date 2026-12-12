@@ -413,3 +413,49 @@ export async function sendSecurityAlertEmail(params: SecurityAlertParams) {
     console.error("SECURITY ALERT EMAIL ERROR:", error)
   }
 }
+
+export type BuyerEmailFailureReason = "unauthorized" | "lookup" | "address" | "send"
+
+const BUYER_EMAIL_FAILURE_LABELS: Record<BuyerEmailFailureReason, string> = {
+  unauthorized: "El sitio rechazó la llamada: INTERNAL_API_SECRET es distinto en la app que pidió el envío.",
+  lookup: "El sitio no pudo leer la venta.",
+  address: "El email del comprador no es válido.",
+  send: "Resend no aceptó el envío.",
+}
+
+const BUYER_EMAIL_KIND_LABELS: Record<string, string> = {
+  verifying: "Estamos verificando tu pago",
+  not_found: "Aún no vemos tu pago",
+  paid: "Pago confirmado",
+  shipped: "Tu Vivabox ya salió",
+  received: "Tu Vivabox ya llegó",
+}
+
+// Aviso al equipo: un correo al comprador no salió. Best-effort.
+export async function sendBuyerEmailFailureEmail(params: {
+  reference: string
+  kind: string
+  reason: BuyerEmailFailureReason
+}) {
+  const { reference, kind, reason } = params
+
+  try {
+    const { error } = await getResend().emails.send({
+      from: FROM,
+      to: NOTIFY_TO,
+      subject: `⚠️ No salió un correo al comprador · ${reference}`,
+      html: `
+        <h2>Un correo al comprador no salió</h2>
+        <ul>
+          <li><strong>Pedido:</strong> ${escapeHtml(reference)}</li>
+          <li><strong>Correo:</strong> ${escapeHtml(BUYER_EMAIL_KIND_LABELS[kind] ?? kind)}</li>
+          <li><strong>Motivo:</strong> ${escapeHtml(BUYER_EMAIL_FAILURE_LABELS[reason])}</li>
+        </ul>
+        <p>El comprador no lo recibió. Revisa el pedido y avísale.</p>
+      `,
+    })
+    if (error) console.error("BUYER EMAIL FAILURE ALERT ERROR:", error)
+  } catch (error) {
+    console.error("BUYER EMAIL FAILURE ALERT ERROR:", error)
+  }
+}
