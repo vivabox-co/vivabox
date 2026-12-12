@@ -57,6 +57,8 @@ describe("sendBuyerEmail — only sends what the real state of the venta allows"
     ["not_found", { status: "reserved", payment_method: "transfer", transfer_reported_at: "2026-11-26T10:00:00Z" }],
     ["not_found", { status: "reserved", payment_method: null, transfer_reported_at: null }],
     ["shipped", { shipped_at: null }],
+    ["received", { shipped_at: "2026-11-27T10:00:00Z", received_status: null }],
+    ["received", { shipped_at: "2026-11-27T10:00:00Z", received_status: "not_received" }],
   ] as const)("skips %s for %j", async (kind, overrides) => {
     expect(await sendBuyerEmail(venta(overrides), base.id as string, kind)).toBe(false)
     expect(send).not.toHaveBeenCalled()
@@ -75,6 +77,26 @@ describe("sendBuyerEmail — only sends what the real state of the venta allows"
 
   it("sends 'shipped' once the box has left", async () => {
     expect(await sendBuyerEmail(venta({ shipped_at: "2026-11-27T10:00:00Z" }), base.id as string, "shipped")).toBe(true)
+  })
+})
+
+describe("sendBuyerEmail — received", () => {
+  it("asks the buyer for a Google review, naming the recipient of a gift", async () => {
+    const db = venta({ received_status: "received", recipient_name: "Luis Gómez" })
+    expect(await sendBuyerEmail(db, base.id as string, "received")).toBe(true)
+    const [message, options] = send.mock.calls[0]
+    expect(message).toMatchObject({ to: "ana@example.com", subject: "Tu Vivabox ya llegó" })
+    expect(message.html).toContain("El regalo para Luis Gómez ya fue entregado.")
+    expect(message.html).toContain("search.google.com/local/writereview?placeid=")
+    expect(message.text).toContain("Dejar mi reseña en Google: https://search.google.com/")
+    expect(message.text).toContain("¿Algo no salió bien?")
+    expect(message.html).not.toContain("<table")
+    expect(options).toEqual({ idempotencyKey: `buyer-received-${base.id}` })
+  })
+
+  it("speaks of 'tu Vivabox' when the buyer is the recipient", async () => {
+    await sendBuyerEmail(venta({ received_status: "received" }), base.id as string, "received")
+    expect(send.mock.calls[0][0].text).toContain("Tu Vivabox ya fue entregada.")
   })
 })
 
