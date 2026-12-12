@@ -67,7 +67,7 @@ describe("/api/internal/buyer-email — validation", () => {
 })
 
 describe("/api/internal/buyer-email — sending", () => {
-  it.each(["paid", "shipped", "not_found"])("asks for a '%s' email and reports that it left", async (kind) => {
+  it.each(["paid", "shipped", "not_found", "received"])("asks for a '%s' email and reports that it left", async (kind) => {
     const res = await call({ ventaId: ID, kind }, "s3cret-value")
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, sent: true })

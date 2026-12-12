@@ -13,6 +13,7 @@ import { paymentReference } from "@/services/manualPayment"
 //   not_found  — l'équipe n'a pas retrouvé le paiement ("No llegó", back-office)
 //   paid       — paiement confirmé (webhook/verify Wompi, ou équipe pour Bre-B)
 //   shipped    — box remise au transportista (back-office)
+//   received   — l'équipe a marqué la box « reçue » (back-office) : demande d'avis Google
 //
 // Envoyés depuis le sous-domaine vérifié dans Resend : le domaine racine
 // vivabox.com.co ne l'est pas (403 "domain is not verified"), et contact@ reste
@@ -32,9 +33,12 @@ const REPLY_TO = "contact@vivabox.com.co"
 // Changer le nom du fichier si l'image change — Gmail met les images en cache
 // par URL.
 const SITE_URL = "https://www.vivabox.com.co"
+// Ouvre directement la fenêtre « écrire un avis » de la fiche Google Vivabox
+// Colombia. Montré à tous les acheteurs : Google interdit de trier.
+const GOOGLE_REVIEW_URL = "https://search.google.com/local/writereview?placeid=ChIJ5X4HmJuZP44RCS62xbIcf4c"
 const LOGO_URL = `${SITE_URL}/images/email/vivabox-logo-full.png`
 
-export type BuyerEmailKind = "verifying" | "not_found" | "paid" | "shipped"
+export type BuyerEmailKind = "verifying" | "not_found" | "paid" | "shipped" | "received"
 
 type Venta = {
   id: string
@@ -51,6 +55,7 @@ type Venta = {
   delivery_speed: string | null
   delivery_price?: number | null
   delivery_date?: string | null
+  received_status?: string | null
   paid_at: string | null
   payment_method: string | null
   transfer_reported_at: string | null
@@ -62,6 +67,8 @@ type Content = {
   paragraphs: string[]
   rows: [label: string, value: string][]
   cta?: { label: string; href: string }
+  // Dernière ligne, sous le bouton ; remplace alors le pied « ¿Dudas? ».
+  closing?: string
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -160,6 +167,20 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
     }
   }
 
+  if (kind === "received") {
+    return {
+      subject: "Tu Vivabox ya llegó",
+      title: "Tu Vivabox ya llegó",
+      paragraphs: [
+        isGift ? `El regalo para ${recipient} ya fue entregado.` : "Tu Vivabox ya fue entregada.",
+        "¿Cómo te fue comprando con nosotros? Tu opinión nos ayuda muchísimo.",
+      ],
+      rows: [],
+      cta: { label: "Dejar mi reseña en Google", href: GOOGLE_REVIEW_URL },
+      closing: "¿Algo no salió bien? Respóndenos a este correo y lo resolvemos.",
+    }
+  }
+
   return {
     subject: "Tu Vivabox ya salió",
     title: "Tu Vivabox va en camino",
@@ -198,10 +219,12 @@ function renderHtml(greeting: string, content: Content) {
         <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1C1C1C">${escapeHtml(greeting)}</p>
         ${paragraphs}
         ${cta}
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;padding:8px 16px;background:#FFF4EC;border-radius:14px">${rows}</table>
-        <p style="margin:0;font-size:13px;line-height:1.6;color:#6B6B6B">
+        ${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;padding:8px 16px;background:#FFF4EC;border-radius:14px">${rows}</table>` : ""}
+        ${content.closing
+          ? `<p style="margin:0;font-size:13px;line-height:1.6;color:#6B6B6B">${escapeHtml(content.closing)}</p>`
+          : `<p style="margin:0;font-size:13px;line-height:1.6;color:#6B6B6B">
           ¿Dudas? Responde este correo o <a href="${help}" style="color:#E67705">escríbenos por WhatsApp</a>.
-        </p>
+        </p>`}
       </div>
     </div>
   `
@@ -216,8 +239,8 @@ function renderText(greeting: string, content: Content) {
     ...content.paragraphs.flatMap(p => [p, ""]),
     ...(content.cta ? [`${content.cta.label}: ${content.cta.href}`, ""] : []),
     ...content.rows.map(([label, value]) => `${label}: ${value}`),
-    "",
-    "¿Dudas? Responde este correo o escríbenos por WhatsApp.",
+    ...(content.rows.length ? [""] : []),
+    content.closing ?? "¿Dudas? Responde este correo o escríbenos por WhatsApp.",
   ].join("\n")
 }
 
@@ -231,6 +254,7 @@ function matchesKind(kind: BuyerEmailKind, venta: Venta) {
   // "No llegó": el back-office quita payment_method pero deja transfer_reported_at.
   if (kind === "not_found") return unpaid && venta.payment_method === null && venta.transfer_reported_at !== null
   if (kind === "paid") return venta.status === "paid" || venta.status === "completed"
+  if (kind === "received") return venta.received_status === "received"
   return venta.shipped_at !== null
 }
 
@@ -266,6 +290,15 @@ export async function sendBuyerEmail(
         .eq("id", ventaId)
         .maybeSingle<{ delivery_date: string | null }>()
       venta.delivery_date = schedule?.delivery_date ?? null
+    }
+
+    if (kind === "received") {
+      const { data: reception } = await supabase
+        .from("ventas")
+        .select("received_status")
+        .eq("id", ventaId)
+        .maybeSingle<{ received_status: string | null }>()
+      venta.received_status = reception?.received_status ?? null
     }
 
     if (!matchesKind(kind, venta)) {
