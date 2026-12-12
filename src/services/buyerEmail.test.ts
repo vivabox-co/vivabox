@@ -80,6 +80,20 @@ describe("sendBuyerEmail — only sends what the real state of the venta allows"
   })
 })
 
+describe("sendBuyerEmail — delivery address", () => {
+  const address = { delivery_direccion: "Cra 7 # 10-25", delivery_detalles: "Apto 301" }
+
+  it.each(["paid", "shipped"] as const)("writes the full address in '%s'", async (kind) => {
+    await sendBuyerEmail(venta({ ...address, shipped_at: "2026-11-27T10:00:00Z" }), base.id as string, kind)
+    expect(send.mock.calls[0][0].text).toContain("hacia Cra 7 # 10-25, Apto 301, Medellín")
+  })
+
+  it("keeps the city alone when no street was recorded", async () => {
+    await sendBuyerEmail(venta({ shipped_at: "2026-11-27T10:00:00Z" }), base.id as string, "shipped")
+    expect(send.mock.calls[0][0].text).toContain("hacia Medellín.")
+  })
+})
+
 describe("sendBuyerEmail — received", () => {
   it("asks the buyer for a Google review, naming the recipient of a gift", async () => {
     const db = venta({ received_status: "received", recipient_name: "Luis Gómez" })

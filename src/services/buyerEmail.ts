@@ -51,6 +51,8 @@ type Venta = {
   delivery_type: string
   recipient_name: string | null
   delivery_ciudad: string | null
+  delivery_direccion?: string | null
+  delivery_detalles?: string | null
   shipped_at: string | null
   delivery_speed: string | null
   delivery_price?: number | null
@@ -88,7 +90,12 @@ function summaryRows(venta: Venta): Content["rows"] {
 
 function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
   const isPhysical = venta.delivery_type === "physical"
-  const city = venta.delivery_ciudad?.trim()
+  // Adresse complète dans « paid » et « shipped » : l'acheteur peut signaler
+  // une erreur. Sans rue enregistrée, on garde la ville seule.
+  const destination = [venta.delivery_direccion, venta.delivery_detalles, venta.delivery_ciudad]
+    .map(part => part?.trim())
+    .filter(Boolean)
+    .join(", ")
   const recipient = venta.recipient_name?.trim()
   const isGift = !!recipient && recipient !== venta.buyer_name.trim()
 
@@ -157,7 +164,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
       paragraphs: [
         "Tu compra quedó confirmada. Gracias por elegir Vivabox para regalar.",
         isPhysical
-          ? `Ahora preparamos tu Vivabox con cuidado y te escribimos por aquí cuando salga${city ? ` hacia ${city}` : ""}. Nosotros coordinamos todo.`
+          ? `Ahora preparamos tu Vivabox con cuidado y te escribimos por aquí cuando salga${destination ? ` hacia ${destination}` : ""}. Nosotros coordinamos todo.`
           : "Tu Vivabox digital quedó registrada. Nosotros coordinamos todo.",
         ...(sameDayParagraph ? [sameDayParagraph] : []),
         ...(exactDayParagraph ? [exactDayParagraph] : []),
@@ -185,7 +192,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
     subject: "Tu Vivabox ya salió",
     title: "Tu Vivabox va en camino",
     paragraphs: [
-      `${isGift ? `El regalo para ${recipient}` : "Tu Vivabox"} ya salió de nuestras manos${city ? ` hacia ${city}` : ""}.`,
+      `${isGift ? `El regalo para ${recipient}` : "Tu Vivabox"} ya salió de nuestras manos${destination ? ` hacia ${destination}` : ""}.`,
       "Si tienes cualquier duda con la entrega, respóndenos a este correo o escríbenos por WhatsApp.",
     ],
     rows: summaryRows(venta),
@@ -214,7 +221,7 @@ function renderHtml(greeting: string, content: Content) {
   return `
     <div style="background:#FAF7F2;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
       <div style="max-width:520px;margin:0 auto;background:#FFFCF9;border-radius:20px;padding:32px 28px">
-        <img src="${LOGO_URL}" alt="Vivabox" width="219" style="display:block;border:0;width:219px;max-width:100%;height:auto;margin:0 0 20px -13px;font-size:20px;font-weight:700;color:#FF8406">
+        <img src="${LOGO_URL}" alt="Vivabox" width="219" style="display:block;border:0;width:219px;max-width:100%;height:auto;margin:0 0 36px -13px;font-size:20px;font-weight:700;color:#FF8406">
         <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#18140F">${escapeHtml(content.title)}</h1>
         <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1C1C1C">${escapeHtml(greeting)}</p>
         ${paragraphs}
@@ -273,7 +280,7 @@ export async function sendBuyerEmail(
   try {
     const { data: venta, error } = await supabase
       .from("ventas")
-      .select("id, status, box_slug, quantity, buyer_name, buyer_email, total, delivery_type, recipient_name, delivery_ciudad, shipped_at, delivery_speed, delivery_price, paid_at, payment_method, transfer_reported_at")
+      .select("id, status, box_slug, quantity, buyer_name, buyer_email, total, delivery_type, recipient_name, delivery_ciudad, delivery_direccion, delivery_detalles, shipped_at, delivery_speed, delivery_price, paid_at, payment_method, transfer_reported_at")
       .eq("id", ventaId)
       .maybeSingle<Venta>()
 
