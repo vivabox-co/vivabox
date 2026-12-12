@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { getSupabase } from "@/services/supabase"
 import { sendBuyerEmail } from "@/services/buyerEmail"
 import { reportBuyerEmailFailure } from "@/services/buyerEmailAlert"
+import { getClientIp } from "@/utils/rateLimit"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -32,7 +33,7 @@ async function reportRejectedCall(req: Request) {
   try {
     const { ventaId, kind } = await req.json()
     if (typeof ventaId !== "string" || !UUID_RE.test(ventaId) || !ALLOWED_KINDS.includes(kind)) return
-    await reportBuyerEmailFailure(getSupabase(), ventaId, kind, "unauthorized")
+    await reportBuyerEmailFailure(getSupabase(), ventaId, kind, "unauthorized", getClientIp(req))
   } catch (error) {
     console.error("BUYER EMAIL ROUTE ALERT ERROR:", error)
   }

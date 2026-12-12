@@ -51,7 +51,7 @@ describe("/api/internal/buyer-email — authentication", () => {
 describe("/api/internal/buyer-email — alerting the team", () => {
   it("reports a call with a wrong secret, with the order and the email concerned", async () => {
     await call({ ventaId: ID, kind: "paid" }, "wrong")
-    expect(reportBuyerEmailFailure).toHaveBeenCalledWith({}, ID, "paid", "unauthorized")
+    expect(reportBuyerEmailFailure).toHaveBeenCalledWith({}, ID, "paid", "unauthorized", "unknown")
   })
 
   it.each([

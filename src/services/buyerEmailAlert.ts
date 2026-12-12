@@ -14,10 +14,14 @@ export async function reportBuyerEmailFailure(
   supabase: SupabaseClient,
   ventaId: string,
   kind: string,
-  reason: BuyerEmailFailureReason
+  reason: BuyerEmailFailureReason,
+  callerIp?: string
 ): Promise<void> {
   try {
     const allowed = await checkRateLimits(supabase, "buyer_email_alert", [
+      // Primero el límite por IP: un extraño con ids inventados no debe agotar
+      // el tope global y callar las alertas reales.
+      ...(callerIp ? [{ identifier: `ip:${callerIp}`, maxAttempts: 3, windowMinutes: ALERT_WINDOW_MINUTES }] : []),
       { identifier: `${reason}:${ventaId}:${kind}`, maxAttempts: 1, windowMinutes: ALERT_WINDOW_MINUTES },
       { identifier: "global", maxAttempts: ALERT_MAX_PER_WINDOW, windowMinutes: ALERT_WINDOW_MINUTES },
     ])
