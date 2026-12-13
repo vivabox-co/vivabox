@@ -1,3 +1,4 @@
+import { clampQuantity } from "@/data/volumePricing"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { deliveryZoneFor } from "@/features/checkout/location"
@@ -22,6 +23,8 @@ type CheckoutState = {
   // PRODUCT
   box: CheckoutBox | null
   quantity: number
+  // Logo de l'entreprise (effectif dès LOGO_MIN_BOXES, voir hasLogo)
+  withLogo: boolean
 
   // BUYER
   buyerName: string
@@ -66,6 +69,7 @@ type CheckoutState = {
   // ACTIONS
   setBox: (box: CheckoutBox) => void
   setQuantity: (q: number) => void
+  setWithLogo: (value: boolean) => void
 
   setBuyer: (data: {
     name: string
@@ -104,6 +108,7 @@ export const useCheckoutStore = create<CheckoutState>()(
 
       box: null,
       quantity: 1,
+      withLogo: false,
 
       buyerName: "",
       buyerPhone: "",
@@ -147,7 +152,14 @@ export const useCheckoutStore = create<CheckoutState>()(
 
       setQuantity: (q) =>
         set({
-          quantity: q,
+          quantity: clampQuantity(q),
+          pricing: null,
+          pricingUpdatedAt: null,
+        }),
+
+      setWithLogo: (value) =>
+        set({
+          withLogo: value,
           pricing: null,
           pricingUpdatedAt: null,
         }),
@@ -265,6 +277,7 @@ export const useCheckoutStore = create<CheckoutState>()(
         set({
           box: null,
           quantity: 1,
+          withLogo: false,
           buyerName: "",
           buyerPhone: "",
           buyerEmail: "",

@@ -2,7 +2,7 @@
 // envío estándar de pago en Bogotá. Fuente única de verdad: checkout,
 // api/checkout/start y los correos. Reglas en docs/09_checkout.md.
 
-import { deliveryPriceFor, type DeliveryZone } from "./delivery"
+import { deliveryPriceFor, isBulkOrder, isLargeOrder, isLogoVenta, type DeliveryZone } from "./delivery"
 import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED } from "./exactDay"
 import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, bogotaClock, isSameDayAvailable, isWorkingDay } from "./sameDay"
 
@@ -70,15 +70,17 @@ type QuoteInput = {
 
 // `base`: envío estándar (lo cubre un código promo). `extra`: suplemento.
 export function deliveryQuote({ zone, quantity, speed, date }: QuoteInput): { base: number; extra: number } {
+  // Pedido grande en Bogotá: sin envío base, y « otra fecha » también gratis.
+  const bulk = zone === "bogota" && isBulkOrder(quantity)
   const free =
     zone === "bogota" &&
     speed !== SAME_DAY_SPEED &&
-    (speed !== EXACT_DAY_SPEED || (!!date && isFreeRunDate(date)))
+    (bulk || speed !== EXACT_DAY_SPEED || (!!date && isFreeRunDate(date)))
 
   if (free) return { base: 0, extra: 0 }
 
   return {
-    base: deliveryPriceFor(zone, quantity),
+    base: bulk ? 0 : deliveryPriceFor(zone, quantity),
     extra: speed === SAME_DAY_SPEED ? SAME_DAY_EXTRA_COP : speed === EXACT_DAY_SPEED ? EXACT_DAY_EXTRA_COP : 0,
   }
 }
@@ -88,12 +90,16 @@ type FreeRunVenta = {
   delivery_speed: string | null
   delivery_price?: number | null
   delivery_ciudad: string | null
+  quantity?: number | null
+  delivery_detalles?: string | null
 }
 
 // ¿La venta va en la ruta gratis ? `free_run` desde que se guarda la opción ;
 // antes, la ruta se reconocía por un envío sin velocidad, gratis, en Bogotá.
 export function isFreeRunVenta(venta: FreeRunVenta): boolean {
   if (venta.delivery_type !== "physical") return false
+  // Los pedidos muy grandes tienen su propio plazo, aunque el envío sea gratis.
+  if (isLargeOrder(venta.quantity ?? 1) || isLogoVenta(venta)) return false
   if (venta.delivery_speed === FREE_RUN_SPEED) return true
   return !venta.delivery_speed && venta.delivery_price === 0 && venta.delivery_ciudad === "Bogotá"
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { formatPrice } from "@/utils/formatPrice"
+import { hasLogo, subtotalFor } from "@/data/volumePricing"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 
 type Props = {
@@ -46,7 +47,8 @@ export default function BoxStickyCTA({ price, slug }: Props) {
     return () => document.documentElement.style.setProperty("--sticky-cta-offset", "0px")
   }, [visible])
 
-  const subtotal = price * (hasHydrated ? quantity : 1)
+  const logo = useCheckoutStore((s) => hasLogo(s.quantity, s.withLogo))
+  const subtotal = hasHydrated ? subtotalFor(quantity, logo) : price
 
   return (
     <div

@@ -1,12 +1,18 @@
+import { PRICE_TIERS } from "@/data/volumePricing";
+import { formatPrice } from "@/utils/formatPrice";
 import { Landmark, Timer, ReceiptText, CalendarClock, MessageCircle, Check } from "lucide-react";
 import Reveal from "@/components/ui/Reveal";
 
+// Montants : data/volumePricing.ts (les mêmes que le checkout).
+const cop = (amount: number) => `$${formatPrice(amount)}`;
+const [small, medium, large] = PRICE_TIERS;
+
 const TIERS = [
-  { range: "1 a 4 boxes", price: "$199.000", note: "Precio de cada box", logo: "Con tu logo: $209.900", logoIncluded: false, featured: false },
-  { range: "5 a 19 boxes", price: "$194.900", note: "Por cada box", logo: "Con tu logo: $199.000", logoIncluded: false, featured: false },
-  { range: "20 a 99 boxes", price: "$189.900", note: "Por cada box", logo: "Tu logo, sin costo extra", logoIncluded: true, featured: true },
-  { range: "100 o más", price: "A tu medida", note: "Armamos tu cotización", logo: "Tu logo, sin costo extra", logoIncluded: true, featured: false },
-] as const;
+  { range: `${small.min} a ${small.max} boxes`, price: cop(small.unitPrice), note: "Precio de cada box", logo: `Con tu logo: ${cop(small.unitPriceWithLogo)}`, logoIncluded: false, featured: false },
+  { range: `${medium.min} a ${medium.max} boxes`, price: cop(medium.unitPrice), note: "Por cada box", logo: `Con tu logo: ${cop(medium.unitPriceWithLogo)}`, logoIncluded: false, featured: false },
+  { range: `${large.min} a ${large.max} boxes`, price: cop(large.unitPrice), note: "Por cada box", logo: "Tu logo, sin costo extra", logoIncluded: true, featured: true },
+  { range: `${large.max + 1} o más`, price: "A tu medida", note: "Armamos tu cotización", logo: "Tu logo, sin costo extra", logoIncluded: true, featured: false },
+];
 
 const DETAILS = [
   { icon: ReceiptText, text: "Factura electrónica" },

@@ -154,6 +154,14 @@ describe("sendBuyerEmail — delivery details", () => {
     expect(send.mock.calls[1][0].text).toMatch(/después de la hora límite/i)
   })
 
+  it("announces 3–4 days, not the free route, for more than 10 boxes", async () => {
+    const db = venta({ quantity: 11, delivery_ciudad: "Bogotá", delivery_price: 0 })
+    await sendBuyerEmail(db, base.id as string, "paid")
+    const { text } = send.mock.calls[0][0]
+    expect(text).toContain("Tu pedido llega en 3–4 días.")
+    expect(text).not.toContain("Tu envío gratis llega")
+  })
+
   it("links the order page for the verifying email and shows the payment reference", async () => {
     const db = venta({ status: "reserved", payment_method: "transfer" })
     await sendBuyerEmail(db, base.id as string, "verifying")

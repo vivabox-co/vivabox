@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { getSupabase } from "@/services/supabase"
+import { isLogoVenta } from "@/features/checkout/delivery"
 import { sendManualPaymentReportEmail } from "@/services/email"
 import { sendBuyerEmail } from "@/services/buyerEmail"
 import { paymentReference } from "@/services/manualPayment"
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
 
     const { data: venta, error: fetchError } = await supabase
       .from("ventas")
-      .select("id, status, total, box_slug, quantity, buyer_name, buyer_email, buyer_phone, payment_method, transfer_reported_at")
+      .select("id, status, total, box_slug, quantity, buyer_name, buyer_email, buyer_phone, payment_method, transfer_reported_at, delivery_detalles")
       .eq("id", ventaId)
       .single()
 
@@ -136,6 +137,7 @@ export async function POST(req: Request) {
         total: venta.total,
         boxSlug: venta.box_slug,
         quantity: venta.quantity,
+        withLogo: isLogoVenta(venta),
         buyerName: venta.buyer_name,
         buyerEmail: venta.buyer_email,
         buyerPhone: venta.buyer_phone,

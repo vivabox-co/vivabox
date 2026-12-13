@@ -63,7 +63,7 @@ describe("/api/checkout/start — validation", () => {
     ["unknown box", { ...digital, box: "nope" }, "INVALID_BOX"],
     ["missing box", { ...digital, box: undefined }, "INVALID_BOX"],
     ["zero quantity", { ...digital, quantity: 0 }, "INVALID_QUANTITY"],
-    ["too many boxes", { ...digital, quantity: 11 }, "INVALID_QUANTITY"],
+    ["too many boxes", { ...digital, quantity: 100 }, "INVALID_QUANTITY"],
     ["fractional quantity", { ...digital, quantity: 1.5 }, "INVALID_QUANTITY"],
     ["string quantity", { ...digital, quantity: "2" }, "INVALID_QUANTITY"],
     ["missing buyer name", { ...digital, buyer: { ...digital.buyer, name: " " } }, "MISSING_BUYER"],
@@ -121,13 +121,12 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
   })
 
   it.each([
-    [2, 14900],
-    [3, 29800],
-    [4, 29800],
-    [5, 44700],
-  ])("charges one delivery per pair of boxes: %i boxes", async (quantity, delivery) => {
+    [2, 14900, PRICE * 2],
+    [3, 29800, PRICE * 3],
+    [4, 29800, PRICE * 4],
+  ])("charges one delivery per pair of boxes: %i boxes", async (quantity, delivery, subtotal) => {
     const res = await json(await start({ ...physical, quantity }))
-    expect(res.pricing).toEqual({ subtotal: PRICE * quantity, delivery, total: PRICE * quantity + delivery, discount: 0 })
+    expect(res.pricing).toEqual({ subtotal, delivery, total: subtotal + delivery, discount: 0 })
   })
 
   it("lets a promo code cover all the standard delivery of a multi-box order", async () => {
@@ -143,6 +142,40 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
       await start({ ...physical, quantity: 3, address: { ...physical.address, city: "Bogotá" }, delivery: { type: "physical", speed: "same_day" } })
     )
     expect(res.pricing.delivery).toBe(19800 + SAME_DAY_EXTRA_COP)
+  })
+
+  it.each(["chia", "Zipaquirá"])("asks to get in touch for 5 boxes or more to %s", async (city) => {
+    const res = await json(await start({ ...physical, quantity: 5, address: { ...physical.address, city } }))
+    expect(res).toMatchObject({ ok: false, error: "DELIVERY_QUOTE_REQUIRED" })
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [5, 194900],
+    [20, 189900],
+    [99, 189900],
+  ])("delivers %i boxes for free in Bogotá, at %i each", async (quantity, unit) => {
+    const res = await json(await start({ ...physical, quantity, address: { ...physical.address, city: "Bogotá" } }))
+    expect(res.pricing).toEqual({ subtotal: unit * quantity, delivery: 0, total: unit * quantity, discount: 0 })
+  })
+
+  it("leaves an order above 10 boxes out of the Tuesday/Friday route", async () => {
+    const order = { ...physical, address: { ...physical.address, city: "Bogotá" } }
+    await start({ ...order, quantity: 11 })
+    expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ delivery_speed: null, delivery_price: 0 }))
+    await start({ ...order, quantity: 10 })
+    expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ delivery_speed: "free_run" }))
+  })
+
+  it.each([
+    ["another date", { type: "physical", speed: "exact_day", date: "2026-11-28" }, "EXACT_DAY_UNAVAILABLE"],
+    ["today", { type: "physical", speed: "same_day" }, "SAME_DAY_UNAVAILABLE"],
+  ])("accepts %s for 10 boxes and refuses it for 11", async (_label, delivery, error) => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-11-25T14:00:00Z")) // miércoles, 9:00 en Bogotá
+    const order = { ...physical, address: { ...physical.address, city: "Bogotá" }, delivery }
+    expect(await json(await start({ ...order, quantity: 10 }))).toMatchObject({ ok: true })
+    expect(await json(await start({ ...order, quantity: 11 }))).toMatchObject({ ok: false, error })
   })
 
   it("refuses a Cundinamarca town outside both rings", async () => {
@@ -330,5 +363,41 @@ describe("/api/checkout/start — exact-day delivery", () => {
   it("does not send the date column for other orders", async () => {
     await start(physical)
     expect(insert.mock.calls[0][0]).not.toHaveProperty("delivery_date")
+  })
+})
+
+describe("/api/checkout/start — logo de l'entreprise", () => {
+  const order = { ...physical, quantity: 13, logo: true, address: { ...physical.address, city: "Bogotá" } }
+
+  it("charges the logo price, free delivery, and marks the order for the team", async () => {
+    await start(order)
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quantity: 13,
+        subtotal: 2587000,
+        delivery_price: 0,
+        total: 2587000,
+        delivery_speed: null,
+        delivery_detalles: "[CON LOGO] Apto 301",
+      })
+    )
+  })
+
+  it("keeps an order of 5 to 10 boxes with logo out of the free route", async () => {
+    await start({ ...order, quantity: 6 })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: null, subtotal: 1194000 }))
+  })
+
+  it("strips a mark typed by a buyer who has no logo", async () => {
+    await start({ ...order, logo: false, address: { ...order.address, addressExtra: "[CON LOGO] Torre 2" } })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_detalles: "Torre 2", subtotal: 2533700 }))
+  })
+
+  it.each([
+    ["logo under 5 boxes", { ...order, quantity: 4 }, "INVALID_QUANTITY"],
+    ["same day with logo", { ...order, quantity: 6, delivery: { type: "physical", speed: "same_day" } }, "SAME_DAY_UNAVAILABLE"],
+  ])("rejects %s", async (_label, body, error) => {
+    expect(await json(await start(body))).toMatchObject({ ok: false, error })
+    expect(insert).not.toHaveBeenCalled()
   })
 })
