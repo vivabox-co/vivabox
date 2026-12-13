@@ -16,12 +16,15 @@ const vivabox = boxes[0]
 
 export default function Hero() {
   const videoRef = useRef<HTMLVideoElement>(null)
-  // Defaults to desktop for SSR/first paint; swapped in effect below once
-  // we can read the viewport. `<source media="...">` looks like the right
-  // tool for this but iOS WebKit resolves it inconsistently between Safari
-  // and Chrome-for-iOS, so the source is picked in JS instead.
-  const [src, setSrc] = useState(DESKTOP_SRC)
-  const poster = src === MOBILE_SRC ? MOBILE_POSTER : DESKTOP_POSTER
+  // No source in the server HTML: a default there makes every phone download
+  // the desktop video (and poster) before JS can swap it. It is set in the
+  // effect below once we can read the viewport. `<source media="...">` looks
+  // like the right tool for this but iOS WebKit resolves it inconsistently
+  // between Safari and Chrome-for-iOS, so the source is picked in JS instead.
+  // Until then the CSS background on the <video> shows the matching poster.
+  const [src, setSrc] = useState<string>()
+  const poster =
+    src === undefined ? undefined : src === MOBILE_SRC ? MOBILE_POSTER : DESKTOP_POSTER
   // True only when the browser refused autoplay -- drives the play button.
   const [blocked, setBlocked] = useState(false)
 
@@ -58,7 +61,7 @@ export default function Hero() {
 
   useEffect(() => {
     const video = videoRef.current
-    if (!video) return
+    if (!video || !src) return
 
     // iOS Safari checks the `muted` attribute at parse time, before React
     // hydration has a chance to set it as a JS property — without this,
@@ -103,7 +106,8 @@ export default function Hero() {
 
       {/* POSTER PRELOAD — static hints for both variants (media-gated) so the
           browser can start fetching the right one straight from the initial
-          HTML, before hydration picks the actual src/poster above. */}
+          HTML, before hydration picks the actual src/poster above. The URLs
+          must stay the same as the background classes on the <video>. */}
 
       <link rel="preload" as="image" href={DESKTOP_POSTER} media="(min-width: 768px)" fetchPriority="high" />
       <link rel="preload" as="image" href={MOBILE_POSTER} media={MOBILE_QUERY} fetchPriority="high" />
@@ -126,6 +130,9 @@ export default function Hero() {
           w-full h-full
           object-cover
           object-center
+          bg-cover bg-center
+          bg-[url(/images/hero/hero-poster-mobile.webp)]
+          md:bg-[url(/images/hero/hero-poster.webp)]
         "
       />
 
