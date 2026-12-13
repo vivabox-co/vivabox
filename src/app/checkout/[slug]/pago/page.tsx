@@ -1,9 +1,9 @@
 "use client"
 
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import Script from "next/script"
-import { useState, useEffect } from "react"
+import { Suspense, useState, useEffect } from "react"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { formatPrice } from "@/utils/formatPrice"
 import { whatsappLink } from "@/utils/whatsappLink"
@@ -19,8 +19,25 @@ import { Lock, AlertCircle, MessageCircle, QrCode, CreditCard, ArrowLeft } from 
 // flotante. La página de retorno sale de la iframe (ver pago/retorno).
 const EMBED = process.env.NEXT_PUBLIC_WOMPI_EMBED === "true"
 
+function PageLoader() {
+  return (
+    <div className="min-h-screen vb-surface-base flex items-center justify-center">
+      <VivaboxLoader size={72} />
+    </div>
+  )
+}
+
 export default function PagoPage() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <PagoPageContent />
+    </Suspense>
+  )
+}
+
+function PagoPageContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // ======================
   // STORE (SELECTORS CLEAN)
@@ -42,7 +59,8 @@ export default function PagoPage() {
   const [embedUrl, setEmbedUrl] = useState<string | null>(null)
   const [embedLoaded, setEmbedLoaded] = useState(false)
   // Pago directo por QR / llave Bre-B (sin Wompi): el equipo lo verifica a mano.
-  const [qrOpen, setQrOpen] = useState(false)
+  // ?qr=1 (desde la pantalla de pago rechazado) abre este panel de entrada.
+  const [qrOpen, setQrOpen] = useState(() => searchParams.get("qr") === "1")
   const [reporting, setReporting] = useState(false)
 
   // ======================
@@ -210,11 +228,7 @@ export default function PagoPage() {
   const minVisible = useMinDisplayTime(hasHydrated && !!box && !!ventaId, 1130)
 
   if (!hasHydrated || !box || !ventaId || !minVisible) {
-    return (
-      <div className="min-h-screen vb-surface-base flex items-center justify-center">
-        <VivaboxLoader size={72} />
-      </div>
-    )
+    return <PageLoader />
   }
 
   // 🔥 TS SAFE
