@@ -4,9 +4,12 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 
-const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+const { push, replace, search } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), search: { value: "" } }))
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace }),
+  useSearchParams: () => new URLSearchParams(search.value),
+}))
 vi.mock("next/script", () => ({
   // The Wompi widget script: a button stands in for "the script finished loading".
   default: ({ onLoad }: { onLoad?: () => void }) => <button onClick={onLoad}>__widget-loaded__</button>,
@@ -56,6 +59,7 @@ const widgetCtor = vi.fn()
 beforeEach(() => {
   localStorage.clear()
   useCheckoutStore.getState().reset()
+  search.value = ""
   push.mockReset()
   replace.mockReset()
   fetchMock.mockReset()
@@ -250,6 +254,17 @@ describe("payment page — card, Nequi or PSE (Wompi widget)", () => {
 })
 
 describe("payment page — QR or Bre-B", () => {
+  it("opens the bank details straight away with ?qr=1, and still lets the buyer switch method", async () => {
+    const u = userEvent.setup()
+    search.value = "qr=1"
+    readyStore()
+    render(<PagoPage />)
+    expect(screen.getByTestId("qr-panel").textContent).toContain(`QR ${VENTA} 398000`)
+    expect(fetchMock).not.toHaveBeenCalled() // opening the panel reports nothing
+    await u.click(screen.getByRole("button", { name: "Elegir otro medio de pago" }))
+    expect(screen.getByRole("button", { name: /Pagar con tarjeta/ })).toBeTruthy()
+  })
+
   it("shows the bank details and the 'I already paid' button", async () => {
     const u = userEvent.setup()
     readyStore()

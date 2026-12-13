@@ -10,7 +10,10 @@ vi.hoisted(() => {
   process.env.NEXT_PUBLIC_WOMPI_EMBED = "true"
 })
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock("next/script", () => ({ default: () => <span data-testid="wompi-script" /> }))
 vi.mock("../../CheckoutProgress", () => ({ default: () => <div /> }))
 vi.mock("@/components/ui/VivaboxLoader", () => ({ default: () => <div data-testid="loader" /> }))

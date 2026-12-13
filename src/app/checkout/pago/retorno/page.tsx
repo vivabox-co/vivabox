@@ -2,10 +2,12 @@
 
 import { Suspense, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import Link from "next/link"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import CheckoutProgress from "../../CheckoutProgress"
 import VivaboxLoader from "@/components/ui/VivaboxLoader"
-import { XCircle } from "lucide-react"
+import { MessageCircle, QrCode, XCircle } from "lucide-react"
+import { whatsappLink } from "@/utils/whatsappLink"
 
 const POLL_INTERVAL_MS = 3000
 const MAX_POLL_ATTEMPTS = 10 // ~30s — cubre la mayoría de confirmaciones PSE/Nequi
@@ -26,6 +28,7 @@ function RetornoPageContent() {
   const transactionId = searchParams.get("id") || ""
 
   const box = useCheckoutStore(s => s.box)
+  const storeVentaId = useCheckoutStore(s => s.ventaId)
   const quantity = useCheckoutStore(s => s.quantity)
   const deliveryMethod = useCheckoutStore(s => s.deliveryMethod)
 
@@ -136,15 +139,61 @@ function RetornoPageContent() {
     )
   }
 
+  if (status === "declined") {
+    // La página de pago paga el pedido guardado en este navegador: si es otro
+    // (o no hay ninguno, p. ej. retorno en otro dispositivo), no se ofrece pagar.
+    const canRetry = !!box && storeVentaId === ventaId
+
+    return (
+      <>
+        <CheckoutProgress current="pagar" />
+        <div className="min-h-screen vb-surface-base flex flex-col items-center justify-center gap-4 text-center px-6 py-10">
+          <XCircle size={48} strokeWidth={2} className="text-[#6B6B6B]" />
+          <h1 className="text-xl font-semibold text-ink">Tu pago fue rechazado</h1>
+          <p className="text-[#6B6B6B] text-sm max-w-sm">
+            Tu pedido sigue reservado. A veces el banco bloquea un pago por seguridad, sobre todo en montos altos.
+          </p>
+
+          {/* Enlaces de pago con <a> y no <Link>: la carga completa vuelve a cargar el widget de Wompi. */}
+          <div className="w-full max-w-[320px] space-y-3 mt-2">
+            {canRetry ? (
+              <>
+                <a href={`${pagoHref}?qr=1`} className="vb-btn-primary w-full h-12">
+                  <QrCode size={18} strokeWidth={2} />
+                  Pagar por QR o Bre-B
+                </a>
+                <a href={pagoHref} className="vb-btn-neutral w-full h-12">
+                  Intentar con otro medio
+                </a>
+              </>
+            ) : (
+              <Link href="/cajas" className="vb-btn-primary w-full h-12">
+                Volver a las Vivabox
+              </Link>
+            )}
+          </div>
+
+          <a
+            href={whatsappLink(`Hola Vivabox, necesito ayuda con mi pago (pedido ${ventaId.slice(0, 6).toUpperCase()}).`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-1.5 text-xs text-[#6B6B6B] underline underline-offset-2 mt-2"
+          >
+            <MessageCircle size={14} strokeWidth={2} />
+            ¿Necesitas ayuda? Escríbenos por WhatsApp
+          </a>
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       <CheckoutProgress current="pagar" />
       <div className="min-h-screen vb-surface-base flex flex-col items-center justify-center gap-4 text-center px-6">
         <XCircle size={48} strokeWidth={2} className="text-[#6B6B6B]" />
         <p className="text-ink font-medium max-w-sm">
-          {status === "declined"
-            ? "No pudimos procesar tu pago. Puedes intentarlo de nuevo o elegir otro medio de pago."
-            : "Algo salió mal al confirmar tu pago."}
+          Algo salió mal al confirmar tu pago.
         </p>
         <a href={pagoHref} className="vb-btn-primary h-12 px-6 inline-flex items-center">
           Volver a intentar
