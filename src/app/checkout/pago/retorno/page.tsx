@@ -154,7 +154,7 @@ function RetornoPageContent() {
             Tu pedido sigue reservado. A veces el banco bloquea un pago por seguridad, sobre todo en montos altos.
           </p>
 
-          {/* <a> y no <Link>: la carga completa vuelve a cargar el widget de Wompi. */}
+          {/* Enlaces de pago con <a> y no <Link>: la carga completa vuelve a cargar el widget de Wompi. */}
           <div className="w-full max-w-[320px] space-y-3 mt-2">
             {canRetry ? (
               <>
