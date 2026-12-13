@@ -57,6 +57,13 @@ Architecture should flex for: additional cities, expanded experience catalog, lo
 
 Edge-first hosting (Vercel), continuous deployment for rapid updates.
 
+Vercel builds only `main` (production) and `preview/**` branches (`vercel.json`), to stay within the free plan's storage. Pushing a PR branch builds nothing. To preview a PR, push its head to a `preview/` branch, then delete it once reviewed:
+
+```sh
+git push origin HEAD:preview/my-change
+git push origin --delete preview/my-change
+```
+
 ## Backend
 
 - **Ventas (orders):** Supabase (PostgreSQL), table `ventas` — created/read/updated exclusively from Next.js API routes (`src/app/api/checkout/*`) via a service-role client (`src/services/supabase.ts`). RLS enabled with no public policies; the browser never talks to Supabase directly. Schema lives in `supabase/schema.sql`.
