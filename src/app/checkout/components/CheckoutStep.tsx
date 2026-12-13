@@ -8,6 +8,7 @@ import { formatPrice } from "@/utils/formatPrice"
 import { LOGO_MIN_BOXES, hasLogo, subtotalFor, unitPriceFor } from "@/data/volumePricing"
 import { whatsappLink } from "@/utils/whatsappLink"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
+import { isValidEmail } from "@/utils/isValidEmail"
 import {
   DELIVERY_ESTIMATE,
   SHARED_DELIVERY_HINT,
@@ -273,6 +274,7 @@ export default function CheckoutStep({ box }: Props) {
   const missingFields: string[] = []
   if (!buyerName) missingFields.push("tu nombre")
   if (!buyerEmail) missingFields.push("tu email")
+  else if (!isValidEmail(buyerEmail.trim())) missingFields.push("un email válido (ej. nombre@correo.com)")
   if (needsAddress) {
     if (!deliveryDestination) missingFields.push("dónde la enviamos")
     if (cityResult.status === "empty") missingFields.push("la ciudad")
@@ -358,8 +360,18 @@ export default function CheckoutStep({ box }: Props) {
         return
       }
 
+      if (data.error === "INVALID_EMAIL") {
+        alert("Revisa tu email: parece que está incompleto o mal escrito.")
+        setLoading(false)
+        return
+      }
+
       if (!data.ok || !data.pricing || !data.ventaId) {
-        alert("No pudimos iniciar la compra")
+        alert(
+          data.error === "TOO_MANY_ATTEMPTS"
+            ? "Demasiados intentos. Espera unos minutos o escríbenos por WhatsApp."
+            : "No pudimos iniciar la compra"
+        )
         setLoading(false)
         return
       }
