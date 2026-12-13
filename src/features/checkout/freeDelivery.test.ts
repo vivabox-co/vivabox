@@ -61,6 +61,7 @@ describe("isFreeRunVenta / freeRunDateForPayment", () => {
     expect(isFreeRunVenta(base)).toBe(true)
     expect(isFreeRunVenta({ ...base, delivery_speed: "exact_day" })).toBe(false)
     expect(isFreeRunVenta({ ...base, delivery_price: 15000 })).toBe(false)
+    expect(isFreeRunVenta({ ...base, quantity: 11 })).toBe(false)
     expect(isFreeRunVenta({ ...base, delivery_type: "digital", delivery_speed: "free_run" })).toBe(false)
   })
 

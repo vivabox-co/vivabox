@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server"
 import { boxes } from "@/data/boxes"
+import { MAX_ONLINE_QUANTITY, subtotalFor } from "@/data/volumePricing"
 import { getSupabase } from "@/services/supabase"
 import { reportSecurityEvent } from "@/services/securityAlert"
 import { isBaitCode } from "@/features/promotions/baitCodes"
@@ -8,6 +9,7 @@ import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/pro
 import { FREE_RUN_SPEED, deliveryQuote, isPaidSameDayAvailable } from "@/features/checkout/freeDelivery"
 import { EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
 import { resolveCity } from "@/features/checkout/location"
+import { EXPRESS_MAX_BOXES, isLargeOrder, needsDeliveryQuote } from "@/features/checkout/delivery"
 import { SAME_DAY_SPEED } from "@/features/checkout/sameDay"
 import { checkRateLimits, getClientIp } from "@/utils/rateLimit"
 import { isValidEmail } from "@/utils/isValidEmail"
@@ -22,9 +24,6 @@ const GLOBAL_RATE_LIMIT_WINDOW_MINUTES = 10
 // manual-payment, d'envoyer des emails Vivabox à des adresses de tiers.
 const START_MAX_ATTEMPTS = 15
 const START_WINDOW_MINUTES = 15
-
-// Même plafond que le sélecteur de quantité (BoxHero).
-const MAX_QUANTITY = 10
 
 // Texte libre du formulaire : jamais autre chose qu'une chaîne, coupée à une
 // longueur raisonnable (aucun champ légitime n'approche ces plafonds).
@@ -63,7 +62,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "INVALID_BOX" })
     }
 
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ONLINE_QUANTITY) {
       return NextResponse.json({ ok: false, error: "INVALID_QUANTITY" })
     }
 
@@ -102,18 +101,23 @@ export async function POST(req: Request) {
       }
     }
 
+    // Pedido grande fuera de Bogotá : la livraison se convient avec l'équipe.
+    if (delivery.type === "physical" && needsDeliveryQuote(zone, quantity)) {
+      return NextResponse.json({ ok: false, error: "DELIVERY_QUOTE_REQUIRED" })
+    }
+
     // Envío el mismo día : revalidado ici (zone + heure de Bogotá), jamais
     // cru sur parole — l'UI peut avoir été ouverte avant l'heure limite.
     const sameDay = delivery.speed === SAME_DAY_SPEED
 
-    if (sameDay && (delivery.type !== "physical" || zone !== "bogota" || !isPaidSameDayAvailable())) {
+    if (sameDay && (delivery.type !== "physical" || zone !== "bogota" || quantity > EXPRESS_MAX_BOXES || !isPaidSameDayAvailable())) {
       return NextResponse.json({ ok: false, error: "SAME_DAY_UNAVAILABLE" })
     }
 
     // Día exacto : la fecha elegida también se revalida aquí.
     const exactDay = delivery.speed === EXACT_DAY_SPEED
 
-    if (exactDay && (delivery.type !== "physical" || !isExactDayAvailable(delivery.date))) {
+    if (exactDay && (delivery.type !== "physical" || quantity > EXPRESS_MAX_BOXES || !isExactDayAvailable(delivery.date))) {
       return NextResponse.json({ ok: false, error: "EXACT_DAY_UNAVAILABLE" })
     }
 
@@ -134,7 +138,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "TOO_MANY_ATTEMPTS" })
     }
 
-    const subtotal = box.price * quantity
+    // Prix dégressif (voir data/volumePricing.ts).
+    const subtotal = subtotalFor(quantity)
     // Un envío por cada 2 cajas (ver delivery.ts) ; gratis en Bogotá los días
     // de ruta (ver freeDelivery.ts).
     const quote =
@@ -148,7 +153,7 @@ export async function POST(req: Request) {
         : { base: 0, extra: 0 }
     // Ruta gratis de Bogotá (martes/viernes) : se guarda como opción elegida ;
     // la fecha de la ruta se fija al pago (finalizeVentaPayment).
-    const freeRun = delivery.type === "physical" && zone === "bogota" && !sameDay && !exactDay
+    const freeRun = delivery.type === "physical" && zone === "bogota" && !sameDay && !exactDay && !isLargeOrder(quantity)
     const originalDeliveryPrice = quote.base
     let deliveryPrice = originalDeliveryPrice
     let discount = 0

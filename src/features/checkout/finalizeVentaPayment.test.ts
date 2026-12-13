@@ -6,6 +6,7 @@ vi.mock("@/services/email", () => ({ sendSameDayAlertEmail: vi.fn(), sendExactDa
 vi.mock("@/features/checkout/completeVenta", () => ({ completeVenta: vi.fn() }))
 
 import { finalizeVentaPayment } from "./finalizeVentaPayment"
+import { sendSameDayAlertEmail } from "@/services/email"
 
 // Only the "expected total" lookup matters here: a wrong amount must be refused
 // before any update to the venta is attempted.
@@ -86,6 +87,14 @@ describe("finalizeVentaPayment — ruta gratis", () => {
     const { client, writes } = paidFlow({ ...base, delivery_speed: "free_run" })
     await finalizeVentaPayment(client, "v1", { amountInCents: 5990000, currency: "COP" })
     expect(writes).toContainEqual({ delivery_speed: "free_run", delivery_date: "2026-12-11" })
+  })
+
+  it("no pone un pedido de más de 10 cajas en la ruta, ni avisa que sale hoy", async () => {
+    // Pagado un martes a las 9:00 en Bogotá: un pedido chico saldría hoy.
+    const { client, writes } = paidFlow({ ...base, quantity: 11, delivery_speed: null, paid_at: "2026-12-08T14:00:00Z" })
+    await finalizeVentaPayment(client, "v1", { amountInCents: 5990000, currency: "COP" })
+    expect(writes.some((w) => "delivery_date" in w)).toBe(false)
+    expect(sendSameDayAlertEmail).not.toHaveBeenCalled()
   })
 
   it("no escribe fecha de ruta para un envío pagado fuera de Bogotá", async () => {

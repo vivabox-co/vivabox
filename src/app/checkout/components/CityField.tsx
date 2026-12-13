@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { MessageCircle } from "lucide-react"
 
-import { OUT_OF_ZONE_MESSAGE, deliveryPriceFor } from "@/features/checkout/delivery"
+import { FREE_DELIVERY_MIN_BOXES, OUT_OF_ZONE_MESSAGE, deliveryPriceFor, isBulkOrder, needsDeliveryQuote } from "@/features/checkout/delivery"
 import { FREE_DAYS_LABEL } from "@/features/checkout/freeDelivery"
 import { resolveCity, suggestPlaces, type Place } from "@/features/checkout/location"
 import { formatPrice } from "@/utils/formatPrice"
@@ -110,11 +110,21 @@ export default function CityField({ value, quantity, onChange }: Props) {
       )}
 
       <div role="status" className="text-xs leading-relaxed text-[#6B6B6B] empty:hidden">
-        {place && place.zone !== "outside" && (
+        {place && place.zone !== "outside" && needsDeliveryQuote(place.zone, quantity) && (
+          <p>
+            Desde {FREE_DELIVERY_MIN_BOXES} cajas, el envío a {place.name} lo coordinamos contigo.{" "}
+            <HelpLink
+              message={`Hola Vivabox, quiero ${quantity} Vivabox con envío a ${place.name} (${place.department}). ¿Me ayudan con el envío y el precio?`}
+            />
+          </p>
+        )}
+        {place && place.zone !== "outside" && !needsDeliveryQuote(place.zone, quantity) && (
           <p>
             Envío {place.zone === "bogota" ? "en Bogotá" : `a ${place.name}`}:{" "}
             {place.zone === "bogota"
-              ? `gratis los ${FREE_DAYS_LABEL}`
+              ? isBulkOrder(quantity)
+                ? `gratis desde ${FREE_DELIVERY_MIN_BOXES} cajas`
+                : `gratis los ${FREE_DAYS_LABEL}`
               : `$${formatPrice(deliveryPriceFor(place.zone, quantity))}`}
           </p>
         )}

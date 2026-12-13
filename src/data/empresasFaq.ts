@@ -1,10 +1,15 @@
 import type { FAQItem } from "@/data/faqSchema";
+import { PRICE_TIERS } from "@/data/volumePricing";
+import { formatPrice } from "@/utils/formatPrice";
+
+const cop = (amount: number) => `$${formatPrice(amount)}`;
+const [small, medium, large] = PRICE_TIERS;
 
 // Single source of truth for the /empresas FAQ: rendered by EmpresasFAQ and exposed as
 // FAQPage JSON-LD in the page. Every answer is self-contained (names Vivabox, gives the
 // figure) so it still makes sense when quoted alone by a search engine or an AI assistant.
-// Facts come only from what is already on /empresas and the home FAQ. Keep prices in sync
-// with EmpresasPricing.
+// Facts come only from what is already on /empresas and the home FAQ. Prices come from
+// data/volumePricing.ts.
 export const empresasFaqItems: FAQItem[] = [
   {
     question: "¿Qué es Vivabox para empresas?",
@@ -14,7 +19,7 @@ export const empresasFaqItems: FAQItem[] = [
   {
     question: "¿Desde cuántas Vivabox puedo pedir y cuánto cuestan?",
     answer:
-      "Puedes pedir desde una sola. El precio es de $199.000 por box de 1 a 4, $194.900 de 5 a 19 y $189.900 de 20 a 99. Entre más personas sorprendes, menos pagas por cada box. Para 100 o más armamos una cotización a tu medida.",
+      `Puedes pedir desde una sola. El precio es de ${cop(small.unitPrice)} por box de ${small.min} a ${small.max}, ${cop(medium.unitPrice)} de ${medium.min} a ${medium.max} y ${cop(large.unitPrice)} de ${large.min} a ${large.max}. Entre más personas sorprendes, menos pagas por cada box. Para ${large.max + 1} o más armamos una cotización a tu medida.`,
   },
   {
     question: "¿Sirve para regalar a colaboradores y a clientes?",
@@ -29,12 +34,12 @@ export const empresasFaqItems: FAQItem[] = [
   {
     question: "¿Puedo poner el logo de mi empresa y un mensaje?",
     answer:
-      "Sí. Tu logo va en la caja y en la app, y tu mensaje en la tarjeta. Desde 20 boxes, tu logo va sin costo extra. Por debajo, la box con tu logo queda en $209.900 de 1 a 4 y en $199.000 de 5 a 19. Puedes ver cómo queda en la maqueta de esta misma página.",
+      `Sí. Tu logo va en la caja y en la app, y tu mensaje en la tarjeta. Desde ${large.min} boxes, tu logo va sin costo extra. Por debajo, la box con tu logo queda en ${cop(small.unitPriceWithLogo)} de ${small.min} a ${small.max} y en ${cop(medium.unitPriceWithLogo)} de ${medium.min} a ${medium.max}. Puedes ver cómo queda en la maqueta de esta misma página.`,
   },
   {
     question: "¿Cuánto demora el pedido y cómo se entrega?",
     answer:
-      "Tu pedido está listo en 3-4 días. Si le pones tu logo a la caja, son 10 días. Puedes pedirlo físico o digital, y lo enviamos en un solo envío a tu empresa.",
+      "Tu pedido está listo en 3-4 días. Si le pones tu logo a la caja, son 10 días. Puedes pedirlo físico o digital, y lo enviamos en un solo envío a tu empresa. Desde 5 boxes, el envío en Bogotá es gratis; fuera de Bogotá, escríbenos y lo coordinamos.",
   },
   {
     question: "¿Hasta cuándo pueden usar su Vivabox?",

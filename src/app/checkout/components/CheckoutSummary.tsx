@@ -1,5 +1,6 @@
 "use client"
 
+import { unitPriceFor } from "@/data/volumePricing"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { useDisplayPricing, type EstimatedPricing } from "@/features/checkout/useDisplayPricing"
 import { formatPrice } from "@/utils/formatPrice"
@@ -48,7 +49,7 @@ export default function CheckoutSummary({ estimatedPricing, top, bottom }: Props
           <>
             <div className="flex justify-between">
               <span>Vivabox</span>
-              <span>${formatPrice(box.price)}</span>
+              <span>${formatPrice(unitPriceFor(quantity))}</span>
             </div>
 
             <div className="flex justify-between">

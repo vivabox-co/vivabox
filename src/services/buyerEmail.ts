@@ -6,6 +6,7 @@ import { whatsappLink } from "@/utils/whatsappLink"
 import { SAME_DAY_SPEED, SAME_DAY_PROMISE, sameDayOutcome } from "@/features/checkout/sameDay"
 import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/checkout/exactDay"
 import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunVenta } from "@/features/checkout/freeDelivery"
+import { LARGE_ORDER_ESTIMATE, isLargeOrder } from "@/features/checkout/delivery"
 import { paymentReference } from "@/services/manualPayment"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
@@ -159,6 +160,11 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
         : null
     const freeRunParagraph = freeRunDate ? `Tu envío gratis llega el ${formatExactDay(freeRunDate)}.` : null
 
+    const largeOrderParagraph =
+      isPhysical && !venta.delivery_speed && isLargeOrder(venta.quantity)
+        ? `Tu pedido llega en ${LARGE_ORDER_ESTIMATE}.`
+        : null
+
     return {
       subject: "Pago confirmado — gracias por regalar una Vivabox",
       title: "¡Pago confirmado!",
@@ -170,6 +176,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
         ...(sameDayParagraph ? [sameDayParagraph] : []),
         ...(exactDayParagraph ? [exactDayParagraph] : []),
         ...(freeRunParagraph ? [freeRunParagraph] : []),
+        ...(largeOrderParagraph ? [largeOrderParagraph] : []),
       ],
       rows: summaryRows(venta),
     }

@@ -30,6 +30,28 @@ export const DELIVERY_ESTIMATE = "2–4 días hábiles"
 export const BOXES_PER_DELIVERY = 2
 export const SHARED_DELIVERY_HINT = "Por cada 2 cajas a la misma dirección pagas un solo envío."
 
+// Pedidos grandes: en Bogotá el envío es gratis; fuera de Bogotá se coordina
+// por WhatsApp (depende del municipio), sin pago en línea.
+export const FREE_DELIVERY_MIN_BOXES = 5
+export const BULK_DELIVERY_HINT = `Desde ${FREE_DELIVERY_MIN_BOXES} cajas, el envío en Bogotá es gratis.`
+// « Hoy mismo » y « Otra fecha » solo hasta esta cantidad.
+export const EXPRESS_MAX_BOXES = 10
+// Por encima, no van en la ruta de martes y viernes: se anuncia este plazo
+// (con logo son 10 días, pero el logo todavía no se pide en línea).
+export const LARGE_ORDER_ESTIMATE = "3–4 días"
+
+export function isLargeOrder(quantity: number): boolean {
+  return quantity > EXPRESS_MAX_BOXES
+}
+
+export function isBulkOrder(quantity: number): boolean {
+  return quantity >= FREE_DELIVERY_MIN_BOXES
+}
+
+export function needsDeliveryQuote(zone: DeliveryZone | null, quantity: number): boolean {
+  return isBulkOrder(quantity) && zone !== null && zone !== "bogota"
+}
+
 export const OUT_OF_ZONE_MESSAGE = "Por ahora solo enviamos en Bogotá y algunos municipios cercanos."
 
 export function deliveryCount(quantity: number): number {

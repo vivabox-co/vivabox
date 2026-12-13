@@ -1,3 +1,4 @@
+import { clampQuantity } from "@/data/volumePricing"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { deliveryZoneFor } from "@/features/checkout/location"
@@ -147,7 +148,7 @@ export const useCheckoutStore = create<CheckoutState>()(
 
       setQuantity: (q) =>
         set({
-          quantity: q,
+          quantity: clampQuantity(q),
           pricing: null,
           pricingUpdatedAt: null,
         }),

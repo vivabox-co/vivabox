@@ -5,6 +5,7 @@ import Image from "next/image"
 import { formatPrice } from "@/utils/formatPrice"
 import { Check, Lock, Minus, Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { MAX_ONLINE_QUANTITY, clampQuantity, subtotalFor, unitPriceFor } from "@/data/volumePricing"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import BoxFacesCarousel, { BOX_FACES } from "@/components/BoxFacesCarousel"
 
@@ -61,10 +62,22 @@ export default function BoxHero({
     return () => clearInterval(id)
   }, [])
 
-  const increase = () => setQuantity(Math.min(10, quantity + 1))
-  const decrease = () => setQuantity(Math.max(1, quantity - 1))
+  // Pendant la saisie, le champ peut être vide ; la quantité reste valide.
+  const [draft, setDraft] = useState<string | null>(null)
 
-  const subtotal = price * quantity
+  const increase = () => setQuantity(clampQuantity(quantity + 1))
+  const decrease = () => setQuantity(clampQuantity(quantity - 1))
+
+  const type = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 3)
+    if (Number(digits) < 1) return setDraft(digits)
+    const next = clampQuantity(Number(digits))
+    setDraft(String(next))
+    setQuantity(next)
+  }
+
+  const subtotal = subtotalFor(quantity)
+  const unitPrice = unitPriceFor(quantity)
 
   const handleCheckout = () => {
     router.push(`/checkout/${slug}`)
@@ -165,9 +178,16 @@ export default function BoxHero({
                 <Minus size={16} strokeWidth={2} />
               </button>
 
-              <span className="text-[17px] font-semibold w-5 text-center">
-                {quantity}
-              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label="Cantidad de Vivabox"
+                value={draft ?? String(quantity)}
+                onChange={(e) => type(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onBlur={() => setDraft(null)}
+                className="w-9 bg-transparent text-[17px] font-semibold text-center outline-none rounded-md focus-visible:ring-2 focus-visible:ring-primary"
+              />
 
               <button
                 onClick={increase}
@@ -184,9 +204,26 @@ export default function BoxHero({
               <p className="text-[17px] font-semibold leading-tight whitespace-nowrap">
                 ${formatPrice(subtotal)} COP
               </p>
+              {unitPrice < price && (
+                <p className="text-[12px] text-white/60 leading-tight">${formatPrice(unitPrice)} por box</p>
+              )}
             </div>
 
           </div>
+
+          {quantity === MAX_ONLINE_QUANTITY && (
+            <p className="-mt-2 mb-4 text-[13px] text-white/70">
+              ¿Necesitas 100 o más?{" "}
+              <a
+                href="https://wa.me/573142590291?text=Hola%2C%20quiero%20una%20cotizaci%C3%B3n%20de%20Vivabox%20para%20mi%20empresa."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline text-white"
+              >
+                Pide tu cotización
+              </a>
+            </p>
+          )}
 
           {/* CTA */}
           <button

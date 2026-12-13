@@ -10,6 +10,10 @@ import { resolveCity } from "@/features/checkout/location"
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 
+// Cada prueba escribe un formulario entero (~1,5 s sola) ; con toda la suite en
+// paralelo pasan los 5 s por defecto.
+vi.setConfig({ testTimeout: 20_000 })
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
 // The 3D engine needs WebGL, which jsdom doesn't have.
 vi.mock("@/components/Box3DViewer", () => ({ default: () => null }))
@@ -455,6 +459,35 @@ describe("<CheckoutStep /> — delivery city", () => {
     expect(screen.getAllByText(total).length).toBeGreaterThan(0)
     expect(screen.getByRole("button", { name: "¿Tienes un código promocional?" })).toBeTruthy()
     expect(screen.getByText("Por cada 2 cajas a la misma dirección pagas un solo envío.")).toBeTruthy()
+  })
+
+  it("delivers 5 boxes for free in Bogotá, whatever the date", async () => {
+    act(() => useCheckoutStore.getState().setQuantity(5))
+    const u = await renderForm()
+    await typeCity(u, "Bogotá")
+    await u.click(screen.getByLabelText(/Otra fecha/))
+    expect(screen.getByText("Desde 5 cajas, el envío en Bogotá es gratis.")).toBeTruthy()
+    expect(screen.getAllByText("$974.500").length).toBeGreaterThan(1) // caja y total iguales
+  })
+
+  it("asks to write for 5 boxes outside Bogotá and blocks payment", async () => {
+    act(() => useCheckoutStore.getState().setQuantity(5))
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await fillSelf(u, { city: "Chía" })
+    expect(screen.getByRole("status").textContent).toContain("lo coordinamos contigo")
+    expect(whatsappText()).toContain("5 Vivabox")
+    await u.click(payButton())
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("offers neither today nor another date above 10 boxes", async () => {
+    act(() => useCheckoutStore.getState().setQuantity(11))
+    const u = await renderForm()
+    await typeCity(u, "Bogotá")
+    expect(document.querySelectorAll('input[name="speed"]')).toHaveLength(1)
+    expect(screen.getByText("¿Las necesitas antes? Escríbenos")).toBeTruthy()
+    expect(screen.getByText("En 3–4 días")).toBeTruthy()
   })
 
   it("lists the free route, then today, then another date", async () => {
