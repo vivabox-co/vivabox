@@ -57,12 +57,14 @@ Architecture should flex for: additional cities, expanded experience catalog, lo
 
 Edge-first hosting (Vercel), continuous deployment for rapid updates.
 
-Vercel builds only `main` (production) and `preview/**` branches (`vercel.json`), to stay within the free plan's storage. Pushing a PR branch builds nothing. To preview a PR, push its head to a `preview/` branch, then delete it once reviewed:
+Vercel builds only `main` (production) and `preview/**` branches (`vercel.json`), to stay within the free plan's storage. Pushing a PR branch builds nothing. To preview a PR, run this from its branch, then delete the `preview/` branch once reviewed. The URL is in the Vercel dashboard.
 
 ```sh
-git push origin HEAD:preview/my-change
+git push -f origin "$(git commit-tree 'HEAD^{tree}' -p HEAD -m preview):refs/heads/preview/my-change"
 git push origin --delete preview/my-change
 ```
+
+The throwaway commit is needed: pushing a commit that is already on GitHub to a `preview/` branch built nothing when tested.
 
 ## Backend
 
