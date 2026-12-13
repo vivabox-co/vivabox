@@ -365,3 +365,39 @@ describe("/api/checkout/start — exact-day delivery", () => {
     expect(insert.mock.calls[0][0]).not.toHaveProperty("delivery_date")
   })
 })
+
+describe("/api/checkout/start — logo de l'entreprise", () => {
+  const order = { ...physical, quantity: 13, logo: true, address: { ...physical.address, city: "Bogotá" } }
+
+  it("charges the logo price, free delivery, and marks the order for the team", async () => {
+    await start(order)
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quantity: 13,
+        subtotal: 2587000,
+        delivery_price: 0,
+        total: 2587000,
+        delivery_speed: null,
+        delivery_detalles: "[CON LOGO] Apto 301",
+      })
+    )
+  })
+
+  it("keeps an order of 5 to 10 boxes with logo out of the free route", async () => {
+    await start({ ...order, quantity: 6 })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_speed: null, subtotal: 1194000 }))
+  })
+
+  it("strips a mark typed by a buyer who has no logo", async () => {
+    await start({ ...order, logo: false, address: { ...order.address, addressExtra: "[CON LOGO] Torre 2" } })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ delivery_detalles: "Torre 2", subtotal: 2533700 }))
+  })
+
+  it.each([
+    ["logo under 5 boxes", { ...order, quantity: 4 }, "INVALID_QUANTITY"],
+    ["same day with logo", { ...order, quantity: 6, delivery: { type: "physical", speed: "same_day" } }, "SAME_DAY_UNAVAILABLE"],
+  ])("rejects %s", async (_label, body, error) => {
+    expect(await json(await start(body))).toMatchObject({ ok: false, error })
+    expect(insert).not.toHaveBeenCalled()
+  })
+})

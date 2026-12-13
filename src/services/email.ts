@@ -1,3 +1,4 @@
+import { isLogoVenta } from "@/features/checkout/delivery"
 import { formatExactDay } from "@/features/checkout/exactDay"
 import { Resend } from "resend"
 
@@ -66,6 +67,7 @@ export async function sendOrderReadyEmail(params: OrderReadyEmailParams) {
     ventaId, boxSlug, quantity, buyerName, buyerEmail, deliveryType,
     activationCode, recipientName, recipientContact, address, city, addressExtra,
   } = params
+  const withLogo = isLogoVenta({ delivery_detalles: addressExtra })
 
   const isPhysical = deliveryType === "physical"
   const maskedCode = activationCode ? maskCode(activationCode) : null
@@ -80,7 +82,7 @@ export async function sendOrderReadyEmail(params: OrderReadyEmailParams) {
     <h2>Nueva Vivabox lista para preparar</h2>
     ${codeBlock}
     <ul>
-      <li><strong>Caja:</strong> ${escapeHtml(boxSlug)} x${quantity}</li>
+      <li><strong>Caja:</strong> ${escapeHtml(boxSlug)} x${quantity}${withLogo ? " — CON LOGO (pedir el logo al comprador)" : ""}</li>
       <li><strong>Comprador:</strong> ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail)})</li>
       <li><strong>Entrega:</strong> ${isPhysical ? "Física" : "Digital"}</li>
       ${recipientName ? `<li><strong>Destinatario:</strong> ${escapeHtml(recipientName)}${recipientContact ? ` (${escapeHtml(recipientContact)})` : ""}</li>` : ""}
@@ -107,6 +109,7 @@ type ManualPaymentEmailParams = {
   total: number
   boxSlug: string
   quantity: number
+  withLogo?: boolean
   buyerName: string
   buyerEmail: string
   buyerPhone?: string | null
@@ -119,7 +122,7 @@ type ManualPaymentEmailParams = {
 // Pagos). Best-effort : la venta reste visible dans le back-office même si
 // l'email n'arrive pas.
 export async function sendManualPaymentReportEmail(params: ManualPaymentEmailParams) {
-  const { ventaId, reference, total, boxSlug, quantity, buyerName, buyerEmail, buyerPhone, payerName, receiptNumber } = params
+  const { ventaId, reference, total, boxSlug, quantity, withLogo, buyerName, buyerEmail, buyerPhone, payerName, receiptNumber } = params
   const amount = `$${total.toLocaleString("es-CO")}`
 
   const html = `
@@ -127,7 +130,7 @@ export async function sendManualPaymentReportEmail(params: ManualPaymentEmailPar
     <p style="font-size:20px"><strong>${escapeHtml(reference)} · ${escapeHtml(amount)} COP</strong></p>
     <p>El cliente indica que ya pagó por Bre-B. Verifica en Bancolombia que llegó el monto exacto y confirma el pago en el back-office (Pedidos → Pagos).</p>
     <ul>
-      <li><strong>Caja:</strong> ${escapeHtml(boxSlug)} x${quantity}</li>
+      <li><strong>Caja:</strong> ${escapeHtml(boxSlug)} x${quantity}${withLogo ? " — CON LOGO (pedir el logo al comprador)" : ""}</li>
       <li><strong>Comprador:</strong> ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail)}${buyerPhone ? `, ${escapeHtml(buyerPhone)}` : ""})</li>
       <li><strong>Transferencia a nombre de:</strong> ${payerName ? escapeHtml(payerName) : "no indicado"}</li>
       <li><strong>Nº de aprobación del comprobante:</strong> ${receiptNumber ? escapeHtml(receiptNumber) : "no indicado"}</li>

@@ -1,6 +1,6 @@
 "use client"
 
-import { unitPriceFor } from "@/data/volumePricing"
+import { hasLogo, unitPriceFor } from "@/data/volumePricing"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { useDisplayPricing, type EstimatedPricing } from "@/features/checkout/useDisplayPricing"
 import { formatPrice } from "@/utils/formatPrice"
@@ -19,6 +19,7 @@ export default function CheckoutSummary({ estimatedPricing, top, bottom }: Props
   const box = useCheckoutStore(s => s.box)
   const quantity = useCheckoutStore(s => s.quantity)
   const hasHydrated = useCheckoutStore(s => s.hasHydrated)
+  const logo = useCheckoutStore(s => hasLogo(s.quantity, s.withLogo))
   const { delivery, discount, displayTotal, hasBenefit } = useDisplayPricing(estimatedPricing)
 
   // ======================
@@ -49,7 +50,7 @@ export default function CheckoutSummary({ estimatedPricing, top, bottom }: Props
           <>
             <div className="flex justify-between">
               <span>Vivabox</span>
-              <span>${formatPrice(unitPriceFor(quantity))}</span>
+              <span>${formatPrice(unitPriceFor(quantity, logo))}</span>
             </div>
 
             <div className="flex justify-between">

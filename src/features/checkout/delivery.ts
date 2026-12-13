@@ -36,9 +36,24 @@ export const FREE_DELIVERY_MIN_BOXES = 5
 export const BULK_DELIVERY_HINT = `Desde ${FREE_DELIVERY_MIN_BOXES} cajas, el envío en Bogotá es gratis.`
 // « Hoy mismo » y « Otra fecha » solo hasta esta cantidad.
 export const EXPRESS_MAX_BOXES = 10
-// Por encima, no van en la ruta de martes y viernes: se anuncia este plazo
-// (con logo son 10 días, pero el logo todavía no se pide en línea).
+// Por encima, no van en la ruta de martes y viernes: se anuncia este plazo.
 export const LARGE_ORDER_ESTIMATE = "3–4 días"
+
+// Con logo hay que producirlo: ni ruta gratis, ni « hoy mismo », ni otra fecha.
+export const LOGO_ORDER_ESTIMATE = "máximo 10 días"
+
+// Sin columna propia en `ventas`: el pedido con logo se marca al inicio de
+// delivery_detalles, que el equipo ya ve en sus correos y herramientas.
+export const LOGO_MARK = "[CON LOGO]"
+
+export function isLogoVenta(venta: { delivery_detalles?: string | null }): boolean {
+  return !!venta.delivery_detalles?.startsWith(LOGO_MARK)
+}
+
+export function logoDetails(details: string, withLogo: boolean): string {
+  const clean = details.replaceAll(LOGO_MARK, "").trim()
+  return withLogo ? `${LOGO_MARK} ${clean}`.trim() : clean
+}
 
 export function isLargeOrder(quantity: number): boolean {
   return quantity > EXPRESS_MAX_BOXES

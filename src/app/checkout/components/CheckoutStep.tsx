@@ -5,7 +5,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 
 import { formatPrice } from "@/utils/formatPrice"
-import { subtotalFor } from "@/data/volumePricing"
+import { LOGO_MIN_BOXES, hasLogo, subtotalFor, unitPriceFor } from "@/data/volumePricing"
 import { whatsappLink } from "@/utils/whatsappLink"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import {
@@ -14,6 +14,7 @@ import {
   BULK_DELIVERY_HINT,
   EXPRESS_MAX_BOXES,
   LARGE_ORDER_ESTIMATE,
+  LOGO_ORDER_ESTIMATE,
   isBulkOrder,
   needsDeliveryQuote,
   OUT_OF_ZONE_MESSAGE,
@@ -100,6 +101,9 @@ export default function CheckoutStep({ box }: Props) {
 
   const quantity = useCheckoutStore(s => s.quantity)
   const setBox = useCheckoutStore(s => s.setBox)
+  const logo = useCheckoutStore(s => hasLogo(s.quantity, s.withLogo))
+  const setWithLogo = useCheckoutStore(s => s.setWithLogo)
+  const setQuantity = useCheckoutStore(s => s.setQuantity)
   const setDeliveryMethod = useCheckoutStore(s => s.setDeliveryMethod)
 
   const deliveryDestination = useCheckoutStore(s => s.deliveryDestination)
@@ -141,6 +145,14 @@ export default function CheckoutStep({ box }: Props) {
     // MVP: caja física por domicilio única opción
     setDeliveryMethod("domicilio")
   }, [box, setBox, setDeliveryMethod])
+
+  // Lien préparé par l'équipe : ?cantidad=13&logo=1 remplit la commande.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const wanted = Number(params.get("cantidad"))
+    if (wanted >= 1) setQuantity(wanted)
+    if (params.get("logo") === "1") setWithLogo(true)
+  }, [setQuantity, setWithLogo])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only clock, avoids a hydration mismatch
@@ -208,7 +220,7 @@ export default function CheckoutStep({ box }: Props) {
   const needsQuote = needsDeliveryQuote(deliveryZone, quantity)
   const noOnlineDelivery = outOfZone || needsQuote
   // « Hoy mismo » y « Otra fecha » : no para los pedidos muy grandes.
-  const expressAllowed = quantity <= EXPRESS_MAX_BOXES
+  const expressAllowed = !logo && quantity <= EXPRESS_MAX_BOXES
 
   // Envío el mismo día : solo en Bogotá.
   const sameDayOffered = expressAllowed && !noOnlineDelivery && (deliveryZone === null || deliveryZone === "bogota")
@@ -232,7 +244,8 @@ export default function CheckoutStep({ box }: Props) {
   const { base: baseDelivery, extra } = deliveryZone && !needsQuote && !dateMissing
     ? deliveryQuote({ zone: deliveryZone, quantity, speed, date: selectedDate })
     : { base: 0, extra: 0 }
-  const subtotal = subtotalFor(quantity)
+  const subtotal = subtotalFor(quantity, logo)
+  const logoExtra = unitPriceFor(quantity, true) - unitPriceFor(quantity)
   const estimatedPricing = {
     subtotal,
     delivery: baseDelivery + extra,
@@ -298,6 +311,7 @@ export default function CheckoutStep({ box }: Props) {
           action: "start",
           box: box.slug,
           quantity,
+          logo,
           buyer: {
             name: buyerName.trim(),
             email: buyerEmail.trim(),
@@ -484,7 +498,8 @@ export default function CheckoutStep({ box }: Props) {
               </div>
             </div>
 
-            <div className="vb-card px-5 py-4 flex items-center justify-between gap-3">
+            <div className="vb-card px-5 py-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-bold text-ink">Vivabox × {quantity}</p>
                 <Link href={`/cajas/${box.slug}`} className="text-xs text-[#6B6B6B] underline">
@@ -494,6 +509,20 @@ export default function CheckoutStep({ box }: Props) {
               <span className="text-[22px] lg:text-[26px] font-extrabold tracking-tight text-ink shrink-0">
                 ${formatPrice(subtotal)}
               </span>
+              </div>
+
+              {quantity >= LOGO_MIN_BOXES && (
+                <div className="border-t border-black/5 pt-3">
+                  <label className="flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
+                    <input type="checkbox" checked={logo} onChange={(e) => setWithLogo(e.target.checked)} className="h-4 w-4 accent-primary" />
+                    Con el logo de tu empresa
+                  </label>
+                  <p className="text-xs text-[#6B6B6B] mt-1 pl-[26px]">
+                    {logoExtra > 0 ? `+$${formatPrice(logoExtra)} por box.` : "Sin costo extra."}
+                    {logo && " Después del pago nos lo envías por WhatsApp."}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -629,7 +658,7 @@ export default function CheckoutStep({ box }: Props) {
                 <span className="vb-tile-icon"><Truck size={17} strokeWidth={1.85} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-ink">
-                    {needsQuote ? "Fecha por acordar" : !expressAllowed && !outOfZone ? `En ${LARGE_ORDER_ESTIMATE}` : !freeRoute ? `En ${DELIVERY_ESTIMATE}` : freeRunDay ? (freeToday ? `Hoy, ${freeRunDay}` : `El ${freeRunDay}`) : "Envío gratis"}
+                    {needsQuote ? "Fecha por acordar" : logo && !outOfZone ? `En ${LOGO_ORDER_ESTIMATE}` : !expressAllowed && !outOfZone ? `En ${LARGE_ORDER_ESTIMATE}` : !freeRoute ? `En ${DELIVERY_ESTIMATE}` : freeRunDay ? (freeToday ? `Hoy, ${freeRunDay}` : `El ${freeRunDay}`) : "Envío gratis"}
                   </span>
                   <span className="block text-xs text-[#6B6B6B] mt-0.5">
                     {outOfZone

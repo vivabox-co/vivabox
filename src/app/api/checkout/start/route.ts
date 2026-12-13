@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server"
 import { boxes } from "@/data/boxes"
-import { MAX_ONLINE_QUANTITY, subtotalFor } from "@/data/volumePricing"
+import { LOGO_MIN_BOXES, MAX_ONLINE_QUANTITY, subtotalFor } from "@/data/volumePricing"
 import { getSupabase } from "@/services/supabase"
 import { reportSecurityEvent } from "@/services/securityAlert"
 import { isBaitCode } from "@/features/promotions/baitCodes"
@@ -9,7 +9,7 @@ import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/pro
 import { FREE_RUN_SPEED, deliveryQuote, isPaidSameDayAvailable } from "@/features/checkout/freeDelivery"
 import { EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
 import { resolveCity } from "@/features/checkout/location"
-import { EXPRESS_MAX_BOXES, isLargeOrder, needsDeliveryQuote } from "@/features/checkout/delivery"
+import { EXPRESS_MAX_BOXES, isLargeOrder, logoDetails, needsDeliveryQuote } from "@/features/checkout/delivery"
 import { SAME_DAY_SPEED } from "@/features/checkout/sameDay"
 import { checkRateLimits, getClientIp } from "@/utils/rateLimit"
 import { isValidEmail } from "@/utils/isValidEmail"
@@ -66,6 +66,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "INVALID_QUANTITY" })
     }
 
+    const withLogo = body.logo === true
+    if (withLogo && quantity < LOGO_MIN_BOXES) {
+      return NextResponse.json({ ok: false, error: "INVALID_QUANTITY" })
+    }
+
     if (!buyer.name || !buyer.email) {
       return NextResponse.json({ ok: false, error: "MISSING_BUYER" })
     }
@@ -110,14 +115,14 @@ export async function POST(req: Request) {
     // cru sur parole — l'UI peut avoir été ouverte avant l'heure limite.
     const sameDay = delivery.speed === SAME_DAY_SPEED
 
-    if (sameDay && (delivery.type !== "physical" || zone !== "bogota" || quantity > EXPRESS_MAX_BOXES || !isPaidSameDayAvailable())) {
+    if (sameDay && (delivery.type !== "physical" || zone !== "bogota" || withLogo || quantity > EXPRESS_MAX_BOXES || !isPaidSameDayAvailable())) {
       return NextResponse.json({ ok: false, error: "SAME_DAY_UNAVAILABLE" })
     }
 
     // Día exacto : la fecha elegida también se revalida aquí.
     const exactDay = delivery.speed === EXACT_DAY_SPEED
 
-    if (exactDay && (delivery.type !== "physical" || quantity > EXPRESS_MAX_BOXES || !isExactDayAvailable(delivery.date))) {
+    if (exactDay && (delivery.type !== "physical" || withLogo || quantity > EXPRESS_MAX_BOXES || !isExactDayAvailable(delivery.date))) {
       return NextResponse.json({ ok: false, error: "EXACT_DAY_UNAVAILABLE" })
     }
 
@@ -139,7 +144,7 @@ export async function POST(req: Request) {
     }
 
     // Prix dégressif (voir data/volumePricing.ts).
-    const subtotal = subtotalFor(quantity)
+    const subtotal = subtotalFor(quantity, withLogo)
     // Un envío por cada 2 cajas (ver delivery.ts) ; gratis en Bogotá los días
     // de ruta (ver freeDelivery.ts).
     const quote =
@@ -153,7 +158,7 @@ export async function POST(req: Request) {
         : { base: 0, extra: 0 }
     // Ruta gratis de Bogotá (martes/viernes) : se guarda como opción elegida ;
     // la fecha de la ruta se fija al pago (finalizeVentaPayment).
-    const freeRun = delivery.type === "physical" && zone === "bogota" && !sameDay && !exactDay && !isLargeOrder(quantity)
+    const freeRun = delivery.type === "physical" && zone === "bogota" && !sameDay && !exactDay && !withLogo && !isLargeOrder(quantity)
     const originalDeliveryPrice = quote.base
     let deliveryPrice = originalDeliveryPrice
     let discount = 0
@@ -238,7 +243,7 @@ export async function POST(req: Request) {
         delivery_direccion: isPhysical ? address.address : "",
         // Nombre oficial: « Bogotá » o « Chía, Cundinamarca ».
         delivery_ciudad: isPhysical ? place!.label : "",
-        delivery_detalles: isPhysical ? address.addressExtra : "",
+        delivery_detalles: isPhysical ? logoDetails(address.addressExtra, withLogo) : "",
 
         subtotal: chargedSubtotal,
         delivery_price: deliveryPrice,

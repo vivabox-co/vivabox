@@ -920,3 +920,10 @@ Still to validate in future work:
 ---
 
 End of document.
+## Logo de l'entreprise (commandes de plusieurs box)
+
+- Case « Con el logo de tu empresa » au checkout, dès 5 box. Prix : `unitPriceWithLogo` (`data/volumePricing.ts`), recalculé par `start`.
+- Lien prérempli à envoyer à un client : `/checkout/vivabox?cantidad=13&logo=1`.
+- Pas de colonne dans `ventas` : `delivery_detalles` commence par `[CON LOGO]`.
+- Ni ruta de martes/viernes, ni « Hoy mismo », ni « Otra fecha » ; délai annoncé : « máximo 10 días ».
+- Le logo n'est pas téléversé : le client l'envoie par WhatsApp.

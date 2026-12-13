@@ -14,13 +14,21 @@ export const PRICE_TIERS = [
 // Au-delà, le devis se fait par WhatsApp.
 export const MAX_ONLINE_QUANTITY = PRICE_TIERS[PRICE_TIERS.length - 1].max
 
-export function unitPriceFor(quantity: number): number {
-  const tier = PRICE_TIERS.find((t) => quantity <= t.max) ?? PRICE_TIERS[PRICE_TIERS.length - 1]
-  return tier.unitPrice
+// En ligne, le logo se demande à partir de cette quantité (envoi à Bogotá
+// gratuit, voir delivery.ts). En dessous, on passe par WhatsApp.
+export const LOGO_MIN_BOXES = 5
+
+export function hasLogo(quantity: number, withLogo: boolean): boolean {
+  return withLogo && quantity >= LOGO_MIN_BOXES
 }
 
-export function subtotalFor(quantity: number): number {
-  return unitPriceFor(quantity) * quantity
+export function unitPriceFor(quantity: number, withLogo = false): number {
+  const tier = PRICE_TIERS.find((t) => quantity <= t.max) ?? PRICE_TIERS[PRICE_TIERS.length - 1]
+  return withLogo ? tier.unitPriceWithLogo : tier.unitPrice
+}
+
+export function subtotalFor(quantity: number, withLogo = false): number {
+  return unitPriceFor(quantity, withLogo) * quantity
 }
 
 export function clampQuantity(quantity: number): number {

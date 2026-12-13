@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { MAX_ONLINE_QUANTITY, clampQuantity, subtotalFor, unitPriceFor } from "./volumePricing"
+import { MAX_ONLINE_QUANTITY, clampQuantity, subtotalFor, unitPriceFor, hasLogo } from "./volumePricing"
 
 describe("volume pricing", () => {
   it.each([
@@ -24,5 +24,16 @@ describe("volume pricing", () => {
     expect(clampQuantity(0)).toBe(1)
     expect(clampQuantity(250)).toBe(99)
     expect(clampQuantity(Number.NaN)).toBe(1)
+  })
+})
+
+describe("prix avec logo", () => {
+  it.each([[4, 839600], [5, 995000], [13, 2587000], [19, 3781000], [20, 3798000]])("%i box", (quantity, subtotal) => {
+    expect(subtotalFor(quantity, true)).toBe(subtotal)
+  })
+
+  it("le logo ne s'applique en ligne qu'à partir de 5 box", () => {
+    expect(hasLogo(4, true)).toBe(false)
+    expect(hasLogo(5, true)).toBe(true)
   })
 })

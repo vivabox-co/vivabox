@@ -6,7 +6,7 @@ import { whatsappLink } from "@/utils/whatsappLink"
 import { SAME_DAY_SPEED, SAME_DAY_PROMISE, sameDayOutcome } from "@/features/checkout/sameDay"
 import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/checkout/exactDay"
 import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunVenta } from "@/features/checkout/freeDelivery"
-import { LARGE_ORDER_ESTIMATE, isLargeOrder } from "@/features/checkout/delivery"
+import { LARGE_ORDER_ESTIMATE, LOGO_ORDER_ESTIMATE, isLargeOrder, isLogoVenta } from "@/features/checkout/delivery"
 import { paymentReference } from "@/services/manualPayment"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
@@ -160,10 +160,13 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
         : null
     const freeRunParagraph = freeRunDate ? `Tu envío gratis llega el ${formatExactDay(freeRunDate)}.` : null
 
-    const largeOrderParagraph =
-      isPhysical && !venta.delivery_speed && isLargeOrder(venta.quantity)
-        ? `Tu pedido llega en ${LARGE_ORDER_ESTIMATE}.`
-        : null
+    const largeOrderParagraph = !isPhysical
+      ? null
+      : isLogoVenta(venta)
+        ? `Envíanos tu logo por WhatsApp. Tu pedido llega en ${LOGO_ORDER_ESTIMATE}.`
+        : !venta.delivery_speed && isLargeOrder(venta.quantity)
+          ? `Tu pedido llega en ${LARGE_ORDER_ESTIMATE}.`
+          : null
 
     return {
       subject: "Pago confirmado — gracias por regalar una Vivabox",

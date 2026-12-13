@@ -2,7 +2,7 @@
 // envío estándar de pago en Bogotá. Fuente única de verdad: checkout,
 // api/checkout/start y los correos. Reglas en docs/09_checkout.md.
 
-import { deliveryPriceFor, isBulkOrder, isLargeOrder, type DeliveryZone } from "./delivery"
+import { deliveryPriceFor, isBulkOrder, isLargeOrder, isLogoVenta, type DeliveryZone } from "./delivery"
 import { EXACT_DAY_EXTRA_COP, EXACT_DAY_SPEED } from "./exactDay"
 import { SAME_DAY_EXTRA_COP, SAME_DAY_SPEED, bogotaClock, isSameDayAvailable, isWorkingDay } from "./sameDay"
 
@@ -91,6 +91,7 @@ type FreeRunVenta = {
   delivery_price?: number | null
   delivery_ciudad: string | null
   quantity?: number | null
+  delivery_detalles?: string | null
 }
 
 // ¿La venta va en la ruta gratis ? `free_run` desde que se guarda la opción ;
@@ -98,7 +99,7 @@ type FreeRunVenta = {
 export function isFreeRunVenta(venta: FreeRunVenta): boolean {
   if (venta.delivery_type !== "physical") return false
   // Los pedidos muy grandes tienen su propio plazo, aunque el envío sea gratis.
-  if (isLargeOrder(venta.quantity ?? 1)) return false
+  if (isLargeOrder(venta.quantity ?? 1) || isLogoVenta(venta)) return false
   if (venta.delivery_speed === FREE_RUN_SPEED) return true
   return !venta.delivery_speed && venta.delivery_price === 0 && venta.delivery_ciudad === "Bogotá"
 }

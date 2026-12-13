@@ -549,3 +549,21 @@ describe("<CheckoutStep /> — summary", () => {
     expect(screen.queryByText("Beneficio")).toBeNull()
   })
 })
+
+describe("<CheckoutStep /> — logo de l'entreprise", () => {
+  it("prefills quantity and logo from the link and shows the logo total", async () => {
+    window.history.replaceState(null, "", "/checkout/vivabox?cantidad=13&logo=1")
+    render(<CheckoutStep box={box} />)
+    expect(screen.getByText("Vivabox × 13", { selector: "p" })).toBeTruthy()
+    expect((screen.getByLabelText("Con el logo de tu empresa") as HTMLInputElement).checked).toBe(true)
+    expect(screen.getAllByText("$2.587.000").length).toBeGreaterThan(0)
+    expect(screen.getByText("En máximo 10 días")).toBeTruthy()
+    window.history.replaceState(null, "", "/")
+  })
+
+  it("does not offer the logo under 5 boxes", () => {
+    act(() => useCheckoutStore.getState().setQuantity(4))
+    render(<CheckoutStep box={box} />)
+    expect(screen.queryByLabelText("Con el logo de tu empresa")).toBeNull()
+  })
+})

@@ -5,7 +5,7 @@ import Image from "next/image"
 import { formatPrice } from "@/utils/formatPrice"
 import { Check, Lock, Minus, Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { MAX_ONLINE_QUANTITY, clampQuantity, subtotalFor, unitPriceFor } from "@/data/volumePricing"
+import { MAX_ONLINE_QUANTITY, clampQuantity, hasLogo, subtotalFor, unitPriceFor } from "@/data/volumePricing"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import BoxFacesCarousel, { BOX_FACES } from "@/components/BoxFacesCarousel"
 
@@ -42,6 +42,7 @@ export default function BoxHero({
 
   const quantity = useCheckoutStore((s) => s.quantity)
   const setQuantity = useCheckoutStore((s) => s.setQuantity)
+  const logo = useCheckoutStore((s) => hasLogo(s.quantity, s.withLogo))
   const setBox = useCheckoutStore((s) => s.setBox)
 
   useEffect(() => {
@@ -76,8 +77,8 @@ export default function BoxHero({
     setQuantity(next)
   }
 
-  const subtotal = subtotalFor(quantity)
-  const unitPrice = unitPriceFor(quantity)
+  const subtotal = subtotalFor(quantity, logo)
+  const unitPrice = unitPriceFor(quantity, logo)
 
   const handleCheckout = () => {
     router.push(`/checkout/${slug}`)
