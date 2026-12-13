@@ -577,3 +577,14 @@ describe("<CheckoutStep /> — logo sous 10 box", () => {
     expect(screen.getByText(/Con logo no hay entrega hoy mismo/)).toBeTruthy()
   })
 })
+
+describe("<CheckoutStep /> — email mal écrit", () => {
+  it("says so under the button and sends nothing", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await fillSelf(u, { email: "ana@example" })
+    await u.click(payButton())
+    expect(screen.getAllByText(/un email válido/).length).toBeGreaterThan(0)
+    expect(startRequest()).toBeNull()
+  })
+})
