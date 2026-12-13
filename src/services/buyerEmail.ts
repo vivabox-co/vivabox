@@ -6,7 +6,7 @@ import { whatsappLink } from "@/utils/whatsappLink"
 import { SAME_DAY_SPEED, SAME_DAY_PROMISE, sameDayOutcome } from "@/features/checkout/sameDay"
 import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/checkout/exactDay"
 import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunVenta } from "@/features/checkout/freeDelivery"
-import { LARGE_ORDER_ESTIMATE, LOGO_ORDER_ESTIMATE, isLargeOrder, isLogoVenta } from "@/features/checkout/delivery"
+import { LARGE_ORDER_ESTIMATE, LOGO_ORDER_ESTIMATE, isLargeOrder, isLogoVenta, logoDetails } from "@/features/checkout/delivery"
 import { paymentReference } from "@/services/manualPayment"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
@@ -94,7 +94,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
   const isPhysical = venta.delivery_type === "physical"
   // Adresse complète dans « paid » et « shipped » : l'acheteur peut signaler
   // une erreur. Sans rue enregistrée, on garde la ville seule.
-  const destination = [venta.delivery_direccion, venta.delivery_detalles, venta.delivery_ciudad]
+  const destination = [venta.delivery_direccion, logoDetails(venta.delivery_detalles ?? "", false), venta.delivery_ciudad]
     .map(part => part?.trim())
     .filter(Boolean)
     .join(", ")

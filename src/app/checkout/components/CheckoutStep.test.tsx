@@ -567,3 +567,13 @@ describe("<CheckoutStep /> — logo de l'entreprise", () => {
     expect(screen.queryByLabelText("Con el logo de tu empresa")).toBeNull()
   })
 })
+
+describe("<CheckoutStep /> — logo sous 10 box", () => {
+  it("explains the missing express options by the logo, not by the quantity", async () => {
+    const u = user()
+    act(() => useCheckoutStore.getState().setQuantity(6))
+    render(<CheckoutStep box={box} />)
+    await u.click(screen.getByLabelText("Con el logo de tu empresa"))
+    expect(screen.getByText(/Con logo no hay entrega hoy mismo/)).toBeTruthy()
+  })
+})

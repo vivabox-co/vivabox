@@ -701,7 +701,7 @@ export default function CheckoutStep({ box }: Props) {
                 </label>
               ) : noOnlineDelivery ? null : !expressAllowed ? (
                 <p className="text-xs text-[#6B6B6B] px-1">
-                  Para más de {EXPRESS_MAX_BOXES} cajas no hay entrega hoy mismo ni en otra fecha.{" "}
+                  {logo ? "Con logo" : `Para más de ${EXPRESS_MAX_BOXES} cajas`} no hay entrega hoy mismo ni en otra fecha.{" "}
                   <a
                     href={whatsappLink(`Hola Vivabox, quiero ${quantity} Vivabox y necesito una fecha de entrega especial. ¿Me ayudan?`)}
                     target="_blank"
