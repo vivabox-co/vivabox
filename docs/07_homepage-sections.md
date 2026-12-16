@@ -375,53 +375,37 @@ the displayed experiences are examples.
 
 ------------------------------------------------------------------------
 
-# 13. Carousel Structure
+# 13. Section Structure
 
-The existing horizontal carousel is retained.
+Validated by Gautier on 16 Dec 2026 (mockup "V3A"). Replaces the single
+curated carousel.
 
-It works particularly well on mobile because:
-
--   it is naturally swipeable;
--   the next card can remain partially visible;
--   it creates curiosity;
--   it communicates variety progressively;
--   it avoids displaying an overwhelming catalogue.
-
-The homepage should show a limited curated sample rather than a large
-grid.
-
-Recommended category coverage:
-
--   Gastronomía
--   Bienestar
--   Aventura
--   Cultura
--   Estancias
+-   Text tabs: Todas / Aventura / Bienestar / Gastronomía / Cultura /
+    Estancias, the active one underlined in its category colour.
+-   Round filter icon at the right of the tabs, opening "Filtrar":
+    Personas (Todas, 1, 2; a "1-2" experience appears in both) and Lugar
+    (Donde sea, En Bogotá, Fuera de la ciudad). Orange dot when a filter
+    is active.
+-   Closed, on "Todas": one horizontal row of 10 cards, categories
+    mixed, then **Ver más experiencias**.
+-   Expanded: one horizontal row per category with all its examples,
+    title with a colour bar and **Ver todas N**. **Ver menos** closes.
+-   **Ver todas N** enlarges that category's row in place (larger
+    cards, "3 / 16" counter, **Cerrar**). No new page, no bottom sheet.
+-   No match: "Por ahora no tenemos ejemplos con esa combinación." with
+    **Quitar filtros**. An opened category never disappears silently.
 
 ------------------------------------------------------------------------
 
 # 14. Experience Card Information
 
-Recommended hierarchy:
+1.  Experience photograph
+2.  Experience name
+3.  Location (pin + city)
+4.  Number of people (Users icon + 1, 2 or 1-2)
 
-1.  Strong experience photograph
-2.  Category pill
-3.  Experience name
-4.  Location
-
-Example:
-
-> **Aventura**
->
-> Sobrevuelo panorámico de la ciudad en avión
->
-> Bogotá
-
-Avoid unnecessary booking-style metadata.
-
-Duration should only appear if it provides meaningful differentiation.
-Repeated information such as "60 min" makes the interface feel more like
-a booking marketplace.
+No category pill, no "2 personas" badge, no duration on the card: the
+tabs and row titles carry the category.
 
 ------------------------------------------------------------------------
 
@@ -481,44 +465,27 @@ Avoid excessive booking-style metadata unless genuinely useful.
 
 ------------------------------------------------------------------------
 
-# 17. Final Carousel Card
+# 17. Buy Button in the Modal
 
-The final card communicates that the displayed experiences are only a
-sample.
+On the homepage, the experience modal ends with **Regalar una Vivabox ·
+$199.000** (price read from `data/boxes.ts`), linking to the box page.
+The same modal on the product page has no button.
 
-Preferred direction:
-
-> **Y muchas más por descubrir**
->
-> La selección Vivabox evoluciona constantemente.
-
-This creates continuity with the discovery idea introduced in the
-previous section and prevents the visible carousel from being
-interpreted as the complete catalogue.
+The former final card "Y muchas más por descubrir" was removed with the
+V3A redesign (16 Dec 2026).
 
 ------------------------------------------------------------------------
 
-# 18. No Experience Catalogue CTA
+# 18. Browsing Without Leaving the Section
 
-Do not add a CTA such as:
+The visitor can browse all the examples inside the section ("Ver más
+experiencias", "Ver todas N"; validated 16 Dec 2026). Do not add a CTA to
+a separate catalogue page such as "Explorar experiencias": the examples
+stay proof of variety, and nobody books a specific one here.
 
-> **Ver todas las experiencias**
+The section succeeds when the buyer concludes:
 
-or:
-
-> **Explorar experiencias**
-
-to this homepage section.
-
-That would encourage the buyer to analyse individual experiences and
-recreate the decision anxiety Vivabox is designed to remove.
-
-The buyer should not need to inspect the entire catalogue before
-trusting the gift.
-
-The section succeeds when they conclude:
-
-> **"Hay suficiente variedad para que encuentre algo que le guste."**
+> **"Hay suficiente variedad. Seguro encuentra algo que le guste."**
 
 ------------------------------------------------------------------------
 

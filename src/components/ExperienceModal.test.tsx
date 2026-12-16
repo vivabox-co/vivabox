@@ -53,6 +53,14 @@ describe("<ExperienceModal />", () => {
     expect(document.body.textContent).not.toMatch(/exclusiv|lujo|condiciones/i)
   })
 
+  it("shows a buy link only when a cta is given", () => {
+    const { rerender } = render(<ExperienceModal experience={experience} onClose={() => {}} />)
+    expect(screen.queryByRole("link")).toBeNull()
+
+    rerender(<ExperienceModal experience={experience} onClose={() => {}} cta={{ href: "/cajas/vivabox", label: "Regalar una Vivabox" }} />)
+    expect(screen.getByRole("link", { name: "Regalar una Vivabox" }).getAttribute("href")).toBe("/cajas/vivabox")
+  })
+
   it("closes from the close button", async () => {
     const onClose = vi.fn()
     render(<ExperienceModal experience={experience} onClose={onClose} />)
