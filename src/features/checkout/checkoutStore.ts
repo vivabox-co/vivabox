@@ -2,6 +2,7 @@ import { clampQuantity } from "@/data/volumePricing"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { deliveryZoneFor } from "@/features/checkout/location"
+import { EMPTY_STREET, streetLine, type StreetDraft } from "@/features/checkout/address"
 
 type CheckoutBox = {
   slug: string
@@ -39,7 +40,11 @@ type CheckoutState = {
   recipientPhone: string
   address: string
   city: string
-  addressExtra: string
+  addressExtra: string // indicaciones para la entrega
+  // Casillas de la dirección; « address » es la línea que resulta de ellas.
+  street: StreetDraft
+  addressComplement: string
+  addressBarrio: string
 
   // PROMOTIONS (mock, only one active at a time)
   promoCode: string
@@ -82,6 +87,8 @@ type CheckoutState = {
 
   setRecipientInfo: (data: { name: string; phone: string }) => void
   setAddressInfo: (data: { address: string; city: string; addressExtra: string }) => void
+  setStreet: (street: StreetDraft) => void
+  setAddressArea: (data: { complement: string; barrio: string }) => void
 
   setPromo: (code: string, applied: boolean) => void
   setSameDay: (value: boolean) => void
@@ -122,6 +129,9 @@ export const useCheckoutStore = create<CheckoutState>()(
       address: "",
       city: "",
       addressExtra: "",
+      street: EMPTY_STREET,
+      addressComplement: "",
+      addressBarrio: "",
 
       promoCode: "",
       promoApplied: false,
@@ -195,6 +205,11 @@ export const useCheckoutStore = create<CheckoutState>()(
             pricingUpdatedAt: null,
           }),
         }),
+
+      setStreet: (street) => set({ street, address: streetLine(street) }),
+
+      setAddressArea: ({ complement, barrio }) =>
+        set({ addressComplement: complement, addressBarrio: barrio }),
 
       setPromo: (code, applied) =>
         set({
@@ -290,6 +305,9 @@ export const useCheckoutStore = create<CheckoutState>()(
           address: "",
           city: "",
           addressExtra: "",
+          street: EMPTY_STREET,
+          addressComplement: "",
+          addressBarrio: "",
 
           promoCode: "",
           promoApplied: false,

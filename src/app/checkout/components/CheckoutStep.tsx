@@ -32,6 +32,8 @@ import { formatDayName, formatStandardWindow } from "@/features/checkout/deliver
 import ExactDayPicker from "./ExactDayPicker"
 import { deliveryZoneFor, resolveCity } from "@/features/checkout/location"
 import CityField from "./CityField"
+import AddressFields from "./AddressFields"
+import { deliveryDetails } from "@/features/checkout/address"
 import CheckoutBox3D from "./CheckoutBox3D"
 import {
   SAME_DAY_SPEED,
@@ -118,6 +120,9 @@ export default function CheckoutStep({ box }: Props) {
   const city = useCheckoutStore(s => s.city)
   const addressExtra = useCheckoutStore(s => s.addressExtra)
   const setAddressInfo = useCheckoutStore(s => s.setAddressInfo)
+  const addressComplement = useCheckoutStore(s => s.addressComplement)
+  const addressBarrio = useCheckoutStore(s => s.addressBarrio)
+  const street = useCheckoutStore(s => s.street)
 
   const buyerName = useCheckoutStore(s => s.buyerName)
   const buyerPhone = useCheckoutStore(s => s.buyerPhone)
@@ -281,7 +286,10 @@ export default function CheckoutStep({ box }: Props) {
     else if (outOfZone) missingFields.push("una dirección dentro de la zona de envío")
     else if (!deliveryZone) missingFields.push("una ciudad de la lista")
     else if (needsQuote) missingFields.push("una dirección en Bogotá (o escríbenos)")
-    if (!address) missingFields.push("la dirección")
+    if (!address.trim()) {
+      const started = !street.free && (street.via || street.numero || street.cruce || street.placa)
+      missingFields.push(started ? "la dirección completa (vía y números)" : "la dirección")
+    }
     if (exactDaySelected && !selectedDate) missingFields.push("el día de entrega")
     if (deliveryDestination === "recipient") {
       if (!recipientName) missingFields.push("el nombre de quien la recibe")
@@ -332,7 +340,7 @@ export default function CheckoutStep({ box }: Props) {
           address: {
             address: address.trim(),
             city: city.trim(),
-            addressExtra: addressExtra.trim(),
+            addressExtra: deliveryDetails({ complement: addressComplement, barrio: addressBarrio, notes: addressExtra }),
           },
           promoCode: activePromoCode || undefined,
         }),
@@ -404,25 +412,10 @@ export default function CheckoutStep({ box }: Props) {
     setBuyer({ name: buyerName, email: buyerEmail, phone: buyerPhone, ...patch })
   const setRecipientField = (patch: Partial<{ name: string; phone: string }>) =>
     setRecipientInfo({ name: recipientName, phone: recipientPhone, ...patch })
-  const setAddressField = (patch: Partial<{ address: string; city: string; addressExtra: string }>) =>
-    setAddressInfo({ address, city, addressExtra, ...patch })
-
   const addressFields = (
     <>
-      <CityField value={city} quantity={quantity} onChange={(next) => setAddressField({ city: next })} />
-      <Field
-        label="Dirección"
-        placeholder="Calle, número, apto"
-        autoComplete="street-address"
-        value={address}
-        onChange={(e) => setAddressField({ address: e.target.value })}
-      />
-      <Field
-        label="Detalles (opcional)"
-        placeholder="Torre, portería, horario"
-        value={addressExtra}
-        onChange={(e) => setAddressField({ addressExtra: e.target.value })}
-      />
+      <CityField value={city} quantity={quantity} onChange={(next) => setAddressInfo({ address, city: next, addressExtra })} />
+      <AddressFields />
     </>
   )
 
