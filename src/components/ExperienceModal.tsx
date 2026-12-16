@@ -303,18 +303,21 @@ export default function ExperienceModal({ experience, onClose, cta }: Props) {
 
           </div>
 
-          {cta && (
+        </div>
+
+        </div>
+
+        {/* Outside the scroll area: the button stays visible on short screens. */}
+        {cta && (
+          <div className="shrink-0 px-5 pb-5 pt-2 sm:px-6 sm:pb-6">
             <Link
               href={cta.href}
-              className="mt-3.5 flex min-h-[50px] w-full items-center justify-center rounded-[18px] bg-primary text-[15px] font-extrabold text-[#18140F] transition-colors hover:bg-primary-hover"
+              className="flex min-h-[50px] w-full items-center justify-center rounded-[18px] bg-primary text-[15px] font-extrabold text-[#18140F] transition-colors hover:bg-primary-hover"
             >
               {cta.label}
             </Link>
-          )}
-
-        </div>
-
-        </div>
+          </div>
+        )}
 
       </div>
 

@@ -334,7 +334,7 @@ No additional "Cómo funciona" explanation should be necessary.
 
 ## Status
 
-✅ **Validated direction and existing carousel structure**
+✅ **Validated direction; structure "V3A" validated 16 Dec 2026 (see §13)**
 
 ## Psychological Mission
 
