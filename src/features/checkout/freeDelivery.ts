@@ -80,7 +80,7 @@ export function deliveryQuote({ zone, quantity, speed, date }: QuoteInput): { ba
   if (free) return { base: 0, extra: 0 }
 
   return {
-    base: bulk ? 0 : deliveryPriceFor(zone, quantity),
+    base: bulk ? 0 : deliveryPriceFor(zone),
     extra: speed === SAME_DAY_SPEED ? SAME_DAY_EXTRA_COP : speed === EXACT_DAY_SPEED ? EXACT_DAY_EXTRA_COP : 0,
   }
 }

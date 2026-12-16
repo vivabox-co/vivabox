@@ -122,9 +122,9 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
 
   it.each([
     [2, 14900, PRICE * 2],
-    [3, 29800, PRICE * 3],
-    [4, 29800, PRICE * 4],
-  ])("charges one delivery per pair of boxes: %i boxes", async (quantity, delivery, subtotal) => {
+    [3, 14900, PRICE * 3],
+    [4, 14900, PRICE * 4],
+  ])("charges a single delivery per order: %i boxes", async (quantity, delivery, subtotal) => {
     const res = await json(await start({ ...physical, quantity }))
     expect(res.pricing).toEqual({ subtotal, delivery, total: subtotal + delivery, discount: 0 })
   })
@@ -132,7 +132,7 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
   it("lets a promo code cover all the standard delivery of a multi-box order", async () => {
     const res = await json(await start({ ...physical, quantity: 3, promoCode: "VIVA10" }))
     expect(res).toMatchObject({ promoApplied: true, promoWarning: null })
-    expect(res.pricing).toEqual({ subtotal: PRICE * 3, delivery: 0, total: PRICE * 3, discount: 29800 })
+    expect(res.pricing).toEqual({ subtotal: PRICE * 3, delivery: 0, total: PRICE * 3, discount: 14900 })
   })
 
   it("charges the same-day supplement once, whatever the number of deliveries", async () => {
@@ -141,7 +141,7 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
     const res = await json(
       await start({ ...physical, quantity: 3, address: { ...physical.address, city: "Bogotá" }, delivery: { type: "physical", speed: "same_day" } })
     )
-    expect(res.pricing.delivery).toBe(19800 + SAME_DAY_EXTRA_COP)
+    expect(res.pricing.delivery).toBe(9900 + SAME_DAY_EXTRA_COP)
   })
 
   it.each(["chia", "Zipaquirá"])("asks to get in touch for 5 boxes or more to %s", async (city) => {
@@ -344,7 +344,7 @@ describe("/api/checkout/start — exact-day delivery", () => {
 
   it("charges the supplement once on a multi-box order", async () => {
     const res = await json(await start(exact("2026-11-28", 3)))
-    expect(res.pricing).toMatchObject({ delivery: 29800 + 5900 })
+    expect(res.pricing).toMatchObject({ delivery: 14900 + 5900 })
   })
 
   it.each([["today", "2026-11-26"], ["a Sunday", "2026-11-29"], ["too far", "2027-01-15"], ["missing", undefined]])(

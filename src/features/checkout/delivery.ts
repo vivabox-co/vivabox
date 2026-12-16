@@ -24,11 +24,10 @@ export const ZONE_MUNICIPIOS: Record<Exclude<DeliveryZone, "bogota">, readonly s
 
 export const DELIVERY_ESTIMATE = "2–4 días hábiles"
 
-// Se cobra un envío estándar por cada par de cajas (una sola dirección por
-// pedido): 1–2 cajas, un envío; 3–4, dos; etc. Los suplementos (mismo día, día
+// Se cobra un solo envío estándar por pedido (una sola dirección), sea cual
+// sea la cantidad de cajas. Los suplementos (mismo día, día
 // exacto) se cobran una vez por pedido.
-export const BOXES_PER_DELIVERY = 2
-export const SHARED_DELIVERY_HINT = "Por cada 2 cajas a la misma dirección pagas un solo envío."
+export const SHARED_DELIVERY_HINT = "Pagas un solo envío, lleves las cajas que lleves a la misma dirección."
 
 // Pedidos grandes: en Bogotá el envío es gratis; fuera de Bogotá se coordina
 // por WhatsApp (depende del municipio), sin pago en línea.
@@ -69,11 +68,7 @@ export function needsDeliveryQuote(zone: DeliveryZone | null, quantity: number):
 
 export const OUT_OF_ZONE_MESSAGE = "Por ahora solo enviamos en Bogotá y algunos municipios cercanos."
 
-export function deliveryCount(quantity: number): number {
-  return Math.ceil(quantity / BOXES_PER_DELIVERY)
-}
-
 // Precio del envío estándar de un pedido.
-export function deliveryPriceFor(zone: DeliveryZone, quantity: number): number {
-  return DELIVERY_PRICE_COP[zone] * deliveryCount(quantity)
+export function deliveryPriceFor(zone: DeliveryZone): number {
+  return DELIVERY_PRICE_COP[zone]
 }

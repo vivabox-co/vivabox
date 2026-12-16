@@ -235,8 +235,7 @@ Orders from before this change have `delivery_speed` null: they are still
 recognised (`isFreeRunVenta`).
 
 Estimate outside Bogotá: 2–4 días hábiles. **One standard delivery is charged
-per pair of boxes** (one address per order): 1–2 boxes pay it once, 3–4 twice,
-and so on. Supplements (mismo día, día exacto) are charged once per order.
+per order** (one address per order), whatever the number of boxes. Supplements (mismo día, día exacto) are charged once per order.
 
 The buyer never picks a zone: they type their city in "Ciudad o municipio",
 with up to 6 suggestions, and the zone is deduced

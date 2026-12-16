@@ -145,7 +145,7 @@ export async function POST(req: Request) {
 
     // Prix dégressif (voir data/volumePricing.ts).
     const subtotal = subtotalFor(quantity, withLogo)
-    // Un envío por cada 2 cajas (ver delivery.ts) ; gratis en Bogotá los días
+    // Un solo envío por pedido (ver delivery.ts) ; gratis en Bogotá los días
     // de ruta (ver freeDelivery.ts).
     const quote =
       delivery.type === "physical" && zone
