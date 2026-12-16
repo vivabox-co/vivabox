@@ -20,7 +20,7 @@ import { getOrganizationSchema } from "@/data/organizationSchema";
 
 // ISR: the page is cached at the edge and rebuilt at most once an hour (same
 // cadence as the catalog cache in services/sheet.ts). The "Ejemplos de
-// experiencias" shuffle now runs in the browser (see ExperiencesGrid).
+// experiencias" order is shuffled on the server, once per rebuild.
 export const revalidate = 3600;
 
 export const metadata: Metadata = {

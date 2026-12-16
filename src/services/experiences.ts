@@ -57,37 +57,30 @@ function resolveGallery(row: Record<string, string>): string[] {
   return [resolveExperienceImage(row.image), ...additional]
 }
 
-// The homepage is statically cached (ISR), so the per-visit shuffle can't run
-// on the server any more. This returns a small pool per category (itself
-// reshuffled at every regeneration); ExperiencesGrid shows 2 per category
-// and re-picks them in the browser.
-export const PREVIEW_POOL_PER_CATEGORY = 3
-
+// Every published experience for the homepage's "Ejemplos de experiencias":
+// the section filters and counts them in the browser ("Ver todas 16"), so it
+// needs the full list. Shuffled within each category, then interleaved so the
+// first cards mix categories. The homepage is statically cached (ISR): the
+// order changes at each regeneration, never during hydration.
 export async function getExperiencesPreview():Promise<Experience[]> {
 
   const rows = await getSheetData()
 
-  const categories = [
-    "gastronomia",
-    "bienestar",
-    "aventura",
-    "cultura",
-    "estancias"
-  ]
-
   const grouped:Record<string,Experience[]> = {}
+  const seen = new Set<string>()
 
-  for(const cat of categories){
+  for(const row of rows){
+    const cat = categoryMap[String(row.category || "").trim().toLowerCase()]
+    const title = String(row.title || "").trim()
+    if(!cat || !title) continue
 
-    const activities = rows.filter(
-      r => categoryMap[r.category?.toLowerCase()] === cat
-    )
+    // Same title, city and format = the same card twice for a visitor.
+    const key = [title, row.city, row.format].join("|").toLowerCase()
+    if(seen.has(key)) continue
+    seen.add(key)
 
-    const shuffled = shuffle(activities)
-
-    grouped[cat] = shuffled.slice(0,PREVIEW_POOL_PER_CATEGORY).map(row => ({
-
-      title: row.title,
+    ;(grouped[cat] ??= []).push({
+      title,
       city: row.city,
       category: cat,
       image: resolveExperienceImage(row.image),
@@ -97,26 +90,20 @@ export async function getExperiencesPreview():Promise<Experience[]> {
       zone: row.zone,
       format: row.format,
       shortDescription: row.shortDescription,
-
-      idealFor: row.idealFor,
-      effortLevel: row.effortLevel,
-      ambiance: row.ambiance,
-      environment: row.environment,
-      engagement: row.engagement,
       vivanote: row.vivanote,
 
       visibleBadges: parseVisibleBadgeKeys(row.visibleBadges)
-
-    }))
+    })
   }
 
-  const ordered:Experience[] = []
+  for(const cat of Object.keys(grouped)) grouped[cat] = shuffle(grouped[cat])
 
-  for(let i=0;i<PREVIEW_POOL_PER_CATEGORY;i++){
-    for(const cat of categories){
-      if(grouped[cat]?.[i]){
-        ordered.push(grouped[cat][i])
-      }
+  // Round-robin without wrapping (unlike interleaveByOrder): each experience once.
+  const ordered:Experience[] = []
+  const passes = Math.max(0, ...Object.values(grouped).map(g => g.length))
+  for(let i=0;i<passes;i++){
+    for(const cat of SHOWCASE_CATEGORY_ORDER){
+      if(grouped[cat]?.[i]) ordered.push(grouped[cat][i])
     }
   }
 

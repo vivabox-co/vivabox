@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { X, MapPin, Clock, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   CATEGORY_COLORS,
   DEFAULT_CATEGORY_COLOR,
@@ -33,9 +34,11 @@ type Experience = {
 type Props = {
   experience: Experience | null
   onClose: () => void
+  /** Optional buy button under the content (homepage only). */
+  cta?: { href: string; label: string }
 }
 
-export default function ExperienceModal({ experience, onClose }: Props) {
+export default function ExperienceModal({ experience, onClose, cta }: Props) {
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ startX: number; startScrollLeft: number; startIndex: number; dragging: boolean } | null>(null)
@@ -126,13 +129,15 @@ export default function ExperienceModal({ experience, onClose }: Props) {
 
     <div
       onClick={onClose}
-      className="vb-light fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6"
+      className="vb-light fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-6"
     >
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-card rounded-[26px] shadow-[0_20px_50px_rgba(0,0,0,0.35)] max-w-xl w-full overflow-hidden relative"
+        className="bg-card rounded-[26px] shadow-[0_20px_50px_rgba(0,0,0,0.35)] max-w-xl w-full max-h-full flex flex-col overflow-hidden relative"
       >
+        {/* Scrolls on short screens; the close button stays outside so it never scrolls away. */}
+        <div className="min-h-0 overflow-y-auto no-scrollbar">
 
         {/* close */}
         <button
@@ -299,6 +304,20 @@ export default function ExperienceModal({ experience, onClose }: Props) {
           </div>
 
         </div>
+
+        </div>
+
+        {/* Outside the scroll area: the button stays visible on short screens. */}
+        {cta && (
+          <div className="shrink-0 px-5 pb-5 pt-2 sm:px-6 sm:pb-6">
+            <Link
+              href={cta.href}
+              className="flex min-h-[50px] w-full items-center justify-center rounded-[18px] bg-primary text-[15px] font-extrabold text-[#18140F] transition-colors hover:bg-primary-hover"
+            >
+              {cta.label}
+            </Link>
+          </div>
+        )}
 
       </div>
 

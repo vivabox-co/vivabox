@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const { getSheetData } = vi.hoisted(() => ({ getSheetData: vi.fn() }))
 vi.mock("./sheet", () => ({ getSheetData }))
 
-import { getAllExperiences, getExperienceSchemaItems, getMapExperiences } from "./experiences"
+import { getAllExperiences, getExperienceSchemaItems, getExperiencesPreview, getMapExperiences } from "./experiences"
 
 type Row = Record<string, string>
 
@@ -125,5 +125,27 @@ describe("getAllExperiences", () => {
     const [exp] = await getAllExperiences()
     expect(exp.visibleBadges?.length).toBeLessThanOrEqual(3)
     expect(exp.visibleBadges).toEqual(["vista", "chef", "a"])
+  })
+})
+
+describe("getExperiencesPreview", () => {
+  it("returns every experience once, with its gallery, categories interleaved", async () => {
+    getSheetData.mockResolvedValue([
+      row({ title: "A1", category: "aventura" }),
+      row({ title: "A2", category: "aventura" }),
+      row({ title: "A3", category: "aventura" }),
+      row({ title: "A4", category: "aventura" }),
+      row({ title: "Cena" }),
+      row({ title: "Spa", category: "spa" }),
+    ])
+    const all = await getExperiencesPreview()
+    expect(all.map((e) => e.title).sort()).toEqual(["A1", "A2", "A3", "A4", "Cena"])
+    expect(all.slice(0, 2).map((e) => e.category)).toEqual(["gastronomia", "aventura"])
+    expect(all.every((e) => e.gallery?.length)).toBe(true)
+  })
+
+  it("drops a row repeated with the same title, city and format", async () => {
+    getSheetData.mockResolvedValue([row(), row(), row({ format: "duo" })])
+    expect(await getExperiencesPreview()).toHaveLength(2)
   })
 })
