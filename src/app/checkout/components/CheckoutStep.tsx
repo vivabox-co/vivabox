@@ -33,7 +33,7 @@ import ExactDayPicker from "./ExactDayPicker"
 import { deliveryZoneFor, resolveCity } from "@/features/checkout/location"
 import CityField from "./CityField"
 import AddressFields from "./AddressFields"
-import { deliveryDetails } from "@/features/checkout/address"
+import { deliveryDetails, standardizeAddress } from "@/features/checkout/address"
 import CheckoutBox3D from "./CheckoutBox3D"
 import {
   SAME_DAY_SPEED,
@@ -122,7 +122,6 @@ export default function CheckoutStep({ box }: Props) {
   const setAddressInfo = useCheckoutStore(s => s.setAddressInfo)
   const addressComplement = useCheckoutStore(s => s.addressComplement)
   const addressBarrio = useCheckoutStore(s => s.addressBarrio)
-  const street = useCheckoutStore(s => s.street)
 
   const buyerName = useCheckoutStore(s => s.buyerName)
   const buyerPhone = useCheckoutStore(s => s.buyerPhone)
@@ -286,10 +285,7 @@ export default function CheckoutStep({ box }: Props) {
     else if (outOfZone) missingFields.push("una dirección dentro de la zona de envío")
     else if (!deliveryZone) missingFields.push("una ciudad de la lista")
     else if (needsQuote) missingFields.push("una dirección en Bogotá (o escríbenos)")
-    if (!address.trim()) {
-      const started = !street.free && (street.via || street.numero || street.cruce || street.placa)
-      missingFields.push(started ? "la dirección completa (vía y números)" : "la dirección")
-    }
+    if (!address.trim()) missingFields.push("la dirección")
     if (exactDaySelected && !selectedDate) missingFields.push("el día de entrega")
     if (deliveryDestination === "recipient") {
       if (!recipientName) missingFields.push("el nombre de quien la recibe")
@@ -312,6 +308,9 @@ export default function CheckoutStep({ box }: Props) {
     }
 
     setLoading(true)
+
+    // En el celular, tocar el botón no siempre saca el foco del campo.
+    const destination = standardizeAddress(address.trim(), addressComplement)
 
     try {
       const res = await fetch("/api/checkout/start", {
@@ -338,9 +337,9 @@ export default function CheckoutStep({ box }: Props) {
             phone: recipientPhone.trim(),
           },
           address: {
-            address: address.trim(),
+            address: destination.address,
             city: city.trim(),
-            addressExtra: deliveryDetails({ complement: addressComplement, barrio: addressBarrio, notes: addressExtra }),
+            addressExtra: deliveryDetails({ complement: destination.complement, barrio: addressBarrio, notes: addressExtra }),
           },
           promoCode: activePromoCode || undefined,
         }),
