@@ -125,7 +125,7 @@ export default function CityField({ value, quantity, onChange }: Props) {
               ? isBulkOrder(quantity)
                 ? `gratis desde ${FREE_DELIVERY_MIN_BOXES} cajas`
                 : `gratis los ${FREE_DAYS_LABEL}`
-              : `$${formatPrice(deliveryPriceFor(place.zone, quantity))}`}
+              : `$${formatPrice(deliveryPriceFor(place.zone))}`}
           </p>
         )}
         {place?.zone === "outside" && (

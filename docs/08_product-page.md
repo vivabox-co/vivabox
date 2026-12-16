@@ -434,7 +434,7 @@ Es válida durante 12 meses desde la compra.
 
 Todavía no.
 
-En Bogotá el envío es gratis los martes y viernes. También enviamos a municipios cercanos ($14.900 o $19.900). Por cada 2 cajas a la misma dirección pagas un solo envío.
+En Bogotá el envío es gratis los martes y viernes. También enviamos a municipios cercanos ($14.900 o $19.900). Pagas un solo envío, lleves las cajas que lleves a la misma dirección.
 
 ---
 

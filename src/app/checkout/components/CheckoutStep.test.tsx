@@ -505,15 +505,15 @@ describe("<CheckoutStep /> — delivery city", () => {
 
   it.each([
     [2, "+$14.900", "$412.900"],
-    [3, "+$29.800", "$626.800"],
-  ])("charges one delivery per pair of boxes and still offers a code: %i boxes", async (quantity, delivery, total) => {
+    [3, "+$14.900", "$611.900"],
+  ])("charges a single delivery per order and still offers a code: %i boxes", async (quantity, delivery, total) => {
     act(() => useCheckoutStore.getState().setQuantity(quantity))
     const u = await renderForm()
     await typeCity(u, "Chía")
     expect(screen.getByText(delivery)).toBeTruthy()
     expect(screen.getAllByText(total).length).toBeGreaterThan(0)
     expect(screen.getByRole("button", { name: "¿Tienes un código promocional?" })).toBeTruthy()
-    expect(screen.getByText("Por cada 2 cajas a la misma dirección pagas un solo envío.")).toBeTruthy()
+    expect(screen.getByText("Pagas un solo envío, lleves las cajas que lleves a la misma dirección.")).toBeTruthy()
   })
 
   it("delivers 5 boxes for free in Bogotá, whatever the date", async () => {
