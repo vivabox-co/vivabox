@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { EMPTY_STREET, deliveryDetails, draftFromText, parseStreet, streetLine } from "./address"
-
-const line = (input: string) => {
-  const parsed = parseStreet(input)
-  return parsed && streetLine({ ...EMPTY_STREET, ...parsed })
-}
+import { deliveryDetails, parseStreet, standardizeAddress } from "./address"
 
 describe("parseStreet", () => {
-  // Formas reales de escribir, vistas en los pedidos.
   it.each([
     ["Cll 114a#15b-39", "Calle 114A # 15B-39", ""],
     ["CL 128 A 72 50  AGRUPACION ANTIGUA HELVETIA", "Calle 128A # 72-50", "AGRUPACION ANTIGUA HELVETIA"],
@@ -23,11 +17,13 @@ describe("parseStreet", () => {
     ["Cra. 31a #25B-20", "Carrera 31A # 25B-20", ""],
     ["Cra 54d #188-18 INT 06 Apt 501", "Carrera 54D # 188-18", "INT 06 Apt 501"],
     ["Avenida Jimenez 4-49", "Avenida Jimenez # 4-49", ""],
+    ["cll 93a 47 15", "Calle 93A # 47-15", ""],
     ["cll 93 a no 47 15", "Calle 93A # 47-15", ""],
+    ["Calle 93 No 47-15", "Calle 93 # 47-15", ""],
+    ["calle 93 n 47 15", "Calle 93 # 47-15", ""],
     ["Calle 23 A bis # 50 - 12 sur", "Calle 23A Bis # 50-12 Sur", ""],
-  ])("%s", (input, expected, rest) => {
-    expect(line(input)).toBe(expected)
-    expect(parseStreet(input)!.rest).toBe(rest)
+  ])("%s", (input, line, rest) => {
+    expect(parseStreet(input)).toEqual({ line, rest })
   })
 
   it.each(["Km 11 via Siberia-Tenjo. Conjunto Meridor", "Vereda El Salitre, casa 3", "Villa Rosa 3", "Calle 7", "Manzana 4 casa 12"])(
@@ -36,21 +32,15 @@ describe("parseStreet", () => {
   )
 })
 
-describe("streetLine", () => {
-  it("queda vacía mientras falte una parte", () => {
-    expect(streetLine({ ...EMPTY_STREET, via: "Calle", numero: "7", cruce: "11" })).toBe("")
-  })
-
-  it("en modo libre devuelve el texto tal cual", () => {
-    expect(streetLine({ ...EMPTY_STREET, free: true, text: "Vereda La Balsa " })).toBe("Vereda La Balsa ")
-  })
-})
-
-describe("draftFromText", () => {
-  it("abre en campos guiados si se entiende entera, en libre si no", () => {
-    expect(draftFromText("Cra 7 # 10-25")).toMatchObject({ free: false, via: "Carrera", numero: "7", cruce: "10", placa: "25" })
-    expect(draftFromText("Km 3 vía La Calera")).toMatchObject({ free: true, text: "Km 3 vía La Calera" })
-    expect(draftFromText("")).toEqual(EMPTY_STREET)
+describe("standardizeAddress", () => {
+  it.each([
+    ["cll 93a 47 15", "", "Calle 93A # 47-15", ""],
+    ["calle 127 B 19 60 apt 205", "", "Calle 127B # 19-60", "apt 205"],
+    ["calle 127 B 19 60 apt 205", "Torre 2", "calle 127 B 19 60 apt 205", "Torre 2"],
+    ["CL 128 A 72 50 AGRUPACION ANTIGUA", "", "CL 128 A 72 50 AGRUPACION ANTIGUA", ""],
+    ["Vereda La Balsa", "", "Vereda La Balsa", ""],
+  ])("%s (apto: « %s »)", (address, complement, expected, expectedComplement) => {
+    expect(standardizeAddress(address, complement)).toEqual({ address: expected, complement: expectedComplement })
   })
 })
 
