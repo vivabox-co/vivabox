@@ -360,29 +360,19 @@ Only examples.
 
 Display
 
-Maximum four experience cards.
+Same component as the homepage's "Ejemplos de experiencias" (`ExperiencesGrid`), in its dark tone.
 
-One per category.
+One horizontal row of example cards, with tabs: Todas, then one per category.
 
-Example:
+A filter button: number of people, and Bogotá or outside the city.
 
-Gastronomía
+No "Y muchas más por descubrir" card here.
 
-Bienestar
-
-Aventura
-
-Estancias
-
-(or Cultura)
+The experience modal's button goes straight to checkout: "Regalar una Vivabox · precio".
 
 ---
 
-No filters.
-
 No search.
-
-No large carousel.
 
 No marketplace feeling.
 

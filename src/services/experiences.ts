@@ -110,65 +110,6 @@ export async function getExperiencesPreview():Promise<Experience[]> {
   return ordered
 }
 
-// Two experiences per category, for the product page's "algunas experiencias
-// que podría elegir" section. Only 4 categories (per docs/08_product-page.md)
-// to keep the section shorter than the homepage's -- "cultura" intentionally
-// left out.
-export async function getExperienceExamples():Promise<Experience[]> {
-
-  const rows = await getSheetData()
-
-  const categories = [
-    "gastronomia",
-    "bienestar",
-    "aventura",
-    "estancias"
-  ]
-
-  const grouped:Record<string,Experience[]> = {}
-
-  for(const cat of categories){
-
-    const activities = rows.filter(
-      r => categoryMap[r.category?.toLowerCase()] === cat
-    )
-
-    grouped[cat] = shuffle(activities).slice(0,2).map(row => ({
-      title: row.title,
-      city: row.city,
-      category: cat,
-      image: resolveExperienceImage(row.image),
-      gallery: resolveGallery(row),
-
-      duration: row.duration,
-      zone: row.zone,
-      format: row.format,
-      shortDescription: row.shortDescription,
-
-      idealFor: row.idealFor,
-      effortLevel: row.effortLevel,
-      ambiance: row.ambiance,
-      environment: row.environment,
-      engagement: row.engagement,
-      vivanote: row.vivanote,
-
-      visibleBadges: parseVisibleBadgeKeys(row.visibleBadges)
-    }))
-  }
-
-  const ordered:Experience[] = []
-
-  for(let i=0;i<2;i++){
-    for(const cat of categories){
-      if(grouped[cat]?.[i]){
-        ordered.push(grouped[cat][i])
-      }
-    }
-  }
-
-  return ordered
-}
-
 // Every published experience across all 5 categories, interleaved so
 // consecutive items rarely share a category. Used by the internal
 // /experience-showcase production tool (not linked from the live site) --

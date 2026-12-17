@@ -24,6 +24,44 @@ const MODAL_CTA = {
   label: `Regalar una Vivabox · $${vivabox.price.toLocaleString("es-CO")}`,
 };
 
+type Tone = "light" | "dark";
+
+// The homepage renders the light tone, the product page the dark one.
+const TONES = {
+  light: {
+    card: "bg-white text-[#18140F] shadow-[0_8px_22px_rgba(24,20,15,0.08)]",
+    meta: "text-[#6B6358]",
+    tabOn: "text-[#18140F]",
+    tabOff: "text-[#5E574D]",
+    allLine: "bg-[#18140F]",
+    filterButton: "bg-white text-[#18140F] shadow-[0_4px_14px_rgba(24,20,15,0.1)]",
+    empty: "bg-white",
+    emptyButton: "border-[#18140F] bg-white text-[#18140F]",
+    overlay: "vb-light bg-[#18140F]/40",
+    sheet: "bg-white text-[#18140F]",
+    handle: "bg-[#E2D9CC]",
+    legend: "text-[#5E574D]",
+    optionOn: "border-[#18140F] bg-[#18140F] text-white",
+    optionOff: "border-[#E2D9CC] bg-white text-[#18140F]",
+  },
+  dark: {
+    card: "bg-[#241E17] text-[#F5F0E8] ring-1 ring-inset ring-white/10 shadow-[0_8px_22px_rgba(0,0,0,0.45)]",
+    meta: "text-[#F5F0E8]/65",
+    tabOn: "text-[#F5F0E8]",
+    tabOff: "text-[#F5F0E8]/65",
+    allLine: "bg-[#F5F0E8]",
+    filterButton: "bg-[#241E17] text-[#F5F0E8] ring-1 ring-inset ring-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.45)]",
+    empty: "bg-[#241E17] text-[#F5F0E8]",
+    emptyButton: "border-[#F5F0E8]/60 bg-transparent text-[#F5F0E8]",
+    overlay: "bg-black/60",
+    sheet: "bg-[#241E17] text-[#F5F0E8] ring-1 ring-inset ring-white/10",
+    handle: "bg-white/20",
+    legend: "text-[#F5F0E8]/65",
+    optionOn: "border-[#F5F0E8] bg-[#F5F0E8] text-[#18140F]",
+    optionOff: "border-white/15 bg-transparent text-[#F5F0E8]",
+  },
+} satisfies Record<Tone, Record<string, string>>;
+
 const PEOPLE_OPTIONS: { value: People; label: string }[] = [
   { value: "all", label: "Todas" },
   { value: "1", label: "1 persona" },
@@ -36,7 +74,7 @@ const PLACE_OPTIONS: { value: Place; label: string }[] = [
   { value: "fuera", label: "Fuera de la ciudad" },
 ];
 
-function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }) {
+function ExperienceCard({ exp, tone, onOpen }: { exp: Experience; tone: Tone; onOpen: () => void }) {
   const city = formatCity(exp.city);
   const people = compactPeople(exp.format);
   const color = CATEGORY_COLORS[exp.category] ?? DEFAULT_CATEGORY_COLOR;
@@ -46,7 +84,7 @@ function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }
     <button
       type="button"
       onClick={onOpen}
-      className="group relative flex w-[210px] shrink-0 flex-col overflow-hidden rounded-[20px] bg-white text-left text-[#18140F] shadow-[0_8px_22px_rgba(24,20,15,0.08)] cursor-pointer transition-transform duration-300 hover:-translate-y-[2px] lg:w-[260px]"
+      className={`group relative flex w-[210px] shrink-0 flex-col overflow-hidden rounded-[20px] text-left cursor-pointer transition-transform duration-300 hover:-translate-y-[2px] lg:w-[260px] ${TONES[tone].card}`}
     >
       <span className="relative block h-[140px] w-full overflow-hidden lg:h-[170px]">
         <Image
@@ -69,7 +107,7 @@ function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }
       <span className="flex flex-col gap-1.5 py-2.5 pl-4 pr-3 pb-3">
         <span className="text-sm font-semibold leading-tight">{exp.title}</span>
         {(city || people) && (
-          <span className="flex items-center gap-3 text-xs text-[#6B6358]">
+          <span className={`flex items-center gap-3 text-xs ${TONES[tone].meta}`}>
             {city && (
               <span className="flex min-w-0 items-center gap-1">
                 <MapPin size={13} className="shrink-0" aria-hidden="true" />
@@ -91,9 +129,11 @@ function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }
 
 function ExperienceRow({
   items,
+  tone,
   onOpen,
 }: {
   items: Experience[];
+  tone: Tone;
   onOpen: (exp: Experience) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -144,6 +184,7 @@ function ExperienceRow({
           <ExperienceCard
             key={`${exp.category}|${exp.title}|${exp.city}|${exp.format}`}
             exp={exp}
+            tone={tone}
             onOpen={() => onOpen(exp)}
           />
         ))}
@@ -152,14 +193,14 @@ function ExperienceRow({
   );
 }
 
-function EmptyState({ onReset }: { onReset: () => void }) {
+function EmptyState({ tone, onReset }: { tone: Tone; onReset: () => void }) {
   return (
-    <div role="status" className="mx-5 lg:mx-6 my-4 rounded-[20px] bg-white p-[22px] text-center text-sm leading-normal">
+    <div role="status" className={`mx-5 lg:mx-6 my-4 rounded-[20px] p-[22px] text-center text-sm leading-normal ${TONES[tone].empty}`}>
       <p>Por ahora no tenemos ejemplos con esa combinación.</p>
       <button
         type="button"
         onClick={onReset}
-        className="mt-2.5 min-h-[44px] rounded-full border border-[#18140F] bg-white px-4 text-[13px] font-bold text-[#18140F] cursor-pointer"
+        className={`mt-2.5 min-h-[44px] rounded-full border px-4 text-[13px] font-bold cursor-pointer ${TONES[tone].emptyButton}`}
       >
         Quitar filtros
       </button>
@@ -169,18 +210,20 @@ function EmptyState({ onReset }: { onReset: () => void }) {
 
 function OptionGroup<T extends string>({
   label,
+  tone,
   options,
   value,
   onChange,
 }: {
   label: string;
+  tone: Tone;
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
 }) {
   return (
     <fieldset className="mt-1.5">
-      <legend className="mb-2.5 text-[12.5px] font-bold text-[#5E574D]">{label}</legend>
+      <legend className={`mb-2.5 text-[12.5px] font-bold ${TONES[tone].legend}`}>{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
           <button
@@ -189,9 +232,7 @@ function OptionGroup<T extends string>({
             aria-pressed={o.value === value}
             onClick={() => onChange(o.value)}
             className={`min-h-[44px] rounded-full border px-[15px] text-[13.5px] font-semibold cursor-pointer ${
-              o.value === value
-                ? "border-[#18140F] bg-[#18140F] text-white"
-                : "border-[#E2D9CC] bg-white text-[#18140F]"
+              o.value === value ? TONES[tone].optionOn : TONES[tone].optionOff
             }`}
           >
             {o.label}
@@ -204,11 +245,13 @@ function OptionGroup<T extends string>({
 
 function FilterSheet({
   filters,
+  tone,
   count,
   onChange,
   onClose,
 }: {
   filters: Filters;
+  tone: Tone;
   count: number;
   onChange: (filters: Filters) => void;
   onClose: () => void;
@@ -224,19 +267,19 @@ function FilterSheet({
   return (
     <div
       onClick={onClose}
-      className="vb-light fixed inset-0 z-[60] flex flex-col justify-end bg-[#18140F]/40 lg:items-center lg:justify-center"
+      className={`fixed inset-0 z-[60] flex flex-col justify-end lg:items-center lg:justify-center ${TONES[tone].overlay}`}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="filtrar-experiencias"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] flex-col gap-2.5 overflow-y-auto rounded-t-[28px] bg-white px-5 pt-3 pb-[calc(26px+env(safe-area-inset-bottom))] text-[#18140F] lg:w-[420px] lg:rounded-[28px] lg:pt-6"
+        className={`flex max-h-[90dvh] flex-col gap-2.5 overflow-y-auto rounded-t-[28px] px-5 pt-3 pb-[calc(26px+env(safe-area-inset-bottom))] lg:w-[420px] lg:rounded-[28px] lg:pt-6 ${TONES[tone].sheet}`}
       >
-        <span aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-[#E2D9CC] lg:hidden" />
+        <span aria-hidden="true" className={`h-1 w-10 self-center rounded-full lg:hidden ${TONES[tone].handle}`} />
         <h3 id="filtrar-experiencias" className="mt-1 text-[19px] font-extrabold">Filtrar</h3>
-        <OptionGroup label="Personas" options={PEOPLE_OPTIONS} value={filters.people} onChange={(people) => onChange({ ...filters, people })} />
-        <OptionGroup label="Lugar" options={PLACE_OPTIONS} value={filters.place} onChange={(place) => onChange({ ...filters, place })} />
+        <OptionGroup tone={tone} label="Personas" options={PEOPLE_OPTIONS} value={filters.people} onChange={(people) => onChange({ ...filters, people })} />
+        <OptionGroup tone={tone} label="Lugar" options={PLACE_OPTIONS} value={filters.place} onChange={(place) => onChange({ ...filters, place })} />
         <button
           type="button"
           onClick={onClose}
@@ -249,7 +292,16 @@ function FilterSheet({
   );
 }
 
-export default function ExperiencesGrid({ experiences }: { experiences: Experience[] }) {
+export default function ExperiencesGrid({
+  experiences,
+  tone = "light",
+  cta = MODAL_CTA,
+}: {
+  experiences: Experience[];
+  tone?: Tone;
+  /** Buy button of the experience modal. */
+  cta?: { href: string; label: string };
+}) {
   const [tab, setTab] = useState("all");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -269,7 +321,7 @@ export default function ExperiencesGrid({ experiences }: { experiences: Experien
         <div className="flex min-w-0 flex-1 gap-[18px] overflow-x-auto no-scrollbar lg:gap-7">
           {tabs.map((t) => {
             const on = t.key === tab;
-            const line = t.key === "all" ? "bg-[#18140F]" : (CATEGORY_COLORS[t.key] ?? DEFAULT_CATEGORY_COLOR).dot;
+            const line = t.key === "all" ? TONES[tone].allLine : (CATEGORY_COLORS[t.key] ?? DEFAULT_CATEGORY_COLOR).dot;
             return (
               <button
                 key={t.key}
@@ -277,7 +329,7 @@ export default function ExperiencesGrid({ experiences }: { experiences: Experien
                 aria-pressed={on}
                 onClick={() => setTab(t.key)}
                 className={`relative flex min-h-[44px] shrink-0 items-center gap-1.5 text-sm cursor-pointer ${
-                  on ? "font-bold text-[#18140F]" : "font-medium text-[#5E574D]"
+                  on ? `font-bold ${TONES[tone].tabOn}` : `font-medium ${TONES[tone].tabOff}`
                 }`}
               >
                 {t.key !== "all" && <span aria-hidden="true" className={`h-[9px] w-[9px] shrink-0 rounded-full ${line}`} />}
@@ -291,7 +343,7 @@ export default function ExperiencesGrid({ experiences }: { experiences: Experien
           type="button"
           onClick={() => setFilterOpen(true)}
           aria-label={filtered ? "Filtrar por personas y lugar (filtros activos)" : "Filtrar por personas y lugar"}
-          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#18140F] shadow-[0_4px_14px_rgba(24,20,15,0.1)] cursor-pointer"
+          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full cursor-pointer ${TONES[tone].filterButton}`}
         >
           <SlidersHorizontal size={19} aria-hidden="true" />
           {filtered && <span aria-hidden="true" className="absolute top-[9px] right-[9px] h-2 w-2 rounded-full bg-primary" />}
@@ -299,19 +351,19 @@ export default function ExperiencesGrid({ experiences }: { experiences: Experien
       </div>
 
       {items.length === 0 ? (
-        <EmptyState onReset={() => setFilters(NO_FILTERS)} />
+        <EmptyState tone={tone} onReset={() => setFilters(NO_FILTERS)} />
       ) : (
         <div className="mt-2">
           {/* The key sends the row back to its first card when the tab or the filters change. */}
-          <ExperienceRow key={`${tab}|${filters.people}|${filters.place}`} items={items} onOpen={setSelected} />
+          <ExperienceRow key={`${tab}|${filters.people}|${filters.place}`} items={items} tone={tone} onOpen={setSelected} />
         </div>
       )}
 
       {filterOpen && (
-        <FilterSheet filters={filters} count={items.length} onChange={setFilters} onClose={closeFilters} />
+        <FilterSheet tone={tone} filters={filters} count={items.length} onChange={setFilters} onClose={closeFilters} />
       )}
 
-      <ExperienceModal experience={selected} onClose={() => setSelected(null)} cta={MODAL_CTA} />
+      <ExperienceModal experience={selected} onClose={() => setSelected(null)} cta={cta} />
     </div>
   );
 }
