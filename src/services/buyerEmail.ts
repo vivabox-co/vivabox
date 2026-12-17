@@ -9,6 +9,7 @@ import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunVenta } from "@/feature
 import { LARGE_ORDER_ESTIMATE, LOGO_ORDER_ESTIMATE, isLargeOrder, isLogoVenta, logoDetails } from "@/features/checkout/delivery"
 import { paymentReference } from "@/services/manualPayment"
 import { ensureDigitalGifts, type GiftLink } from "@/features/checkout/digitalGifts"
+import { giftLabel, giftShareHref } from "@/features/checkout/giftShare"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
 // à l'équipe). Moments du parcours :
@@ -72,6 +73,8 @@ type Content = {
   paragraphs: string[]
   rows: [label: string, value: string][]
   cta?: { label: string; href: string }
+  // Links de regalo, cada uno con sus botones "Enviar por WhatsApp" y "Copiar link".
+  gifts?: { label: string; url: string; shareHref: string; copyHref: string }[]
   // Dernière ligne, sous le bouton ; remplace alors le pied « ¿Dudas? ».
   closing?: string
 }
@@ -179,9 +182,15 @@ function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []
           several
             ? "Cada Vivabox tiene su propio link. Escribe tu mensaje y envía cada link por WhatsApp a quien quieras sorprender."
             : "Escribe tu mensaje y envía el link por WhatsApp a quien quieras sorprender.",
-          ...links.map((link, i) => `${several ? `Vivabox ${i + 1}: ` : "Tu link: "}${link.url}`),
           "No abras ni actives el link tú: es para quien recibe el regalo.",
         ],
+        gifts: links.map((link, i) => ({
+          label: giftLabel(link, i, links.length),
+          url: link.url,
+          shareHref: giftShareHref(link),
+          // Un correo no puede copiar al portapapeles: la página tiene el botón.
+          copyHref: `${SITE_URL}/checkout/success?ventaId=${venta.id}&enviar=1`,
+        })),
         rows: summaryRows(venta),
         cta: { label: "Escribir mi mensaje y enviar", href: `${SITE_URL}/checkout/success?ventaId=${venta.id}` },
       }
@@ -246,6 +255,19 @@ function renderHtml(greeting: string, content: Content) {
     ? `<p style="margin:0 0 20px"><a href="${escapeHtml(content.cta.href)}" style="display:inline-block;background:#FF8406;color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:600;padding:12px 22px;border-radius:999px">${escapeHtml(content.cta.label)}</a></p>`
     : ""
 
+  const button = (href: string, label: string, colors: string) =>
+    `<a href="${escapeHtml(href)}" style="display:block;${colors};text-decoration:none;text-align:center;font-size:15px;font-weight:600;padding:12px 16px;border-radius:999px;margin-top:10px">${label}</a>`
+
+  const gifts = (content.gifts ?? [])
+    .map(gift => `
+      <div style="margin:0 0 16px;padding:16px;background:#FFF4EC;border-radius:16px">
+        <p style="margin:0;font-size:15px;font-weight:700;color:#18140F">${escapeHtml(gift.label)}</p>
+        <p style="margin:4px 0 4px;font-size:12px;color:#6B6B6B;word-break:break-all">${escapeHtml(gift.url)}</p>
+        ${button(gift.shareHref, "Enviar por WhatsApp", "background:#152F40;color:#FFFFFF;border:1px solid #152F40")}
+        ${button(gift.copyHref, "Copiar link", "background:#FFFFFF;color:#152F40;border:1px solid #D9D3CA")}
+      </div>`)
+    .join("")
+
   return `
     <div style="background:#FAF7F2;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
       <div style="max-width:520px;margin:0 auto;background:#FFFCF9;border-radius:20px;padding:32px 28px">
@@ -254,6 +276,7 @@ function renderHtml(greeting: string, content: Content) {
         <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1C1C1C">${escapeHtml(greeting)}</p>
         ${paragraphs}
         ${cta}
+        ${gifts}
         ${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;padding:8px 16px;background:#FFF4EC;border-radius:14px">${rows}</table>` : ""}
         ${content.closing
           ? `<p style="margin:0;font-size:13px;line-height:1.6;color:#6B6B6B">${escapeHtml(content.closing)}</p>`
@@ -273,6 +296,7 @@ function renderText(greeting: string, content: Content) {
     "",
     ...content.paragraphs.flatMap(p => [p, ""]),
     ...(content.cta ? [`${content.cta.label}: ${content.cta.href}`, ""] : []),
+    ...(content.gifts ?? []).flatMap(gift => [gift.label, gift.url, `Enviar por WhatsApp: ${gift.shareHref}`, `Copiar link: ${gift.copyHref}`, ""]),
     ...content.rows.map(([label, value]) => `${label}: ${value}`),
     ...(content.rows.length ? [""] : []),
     content.closing ?? "¿Dudas? Responde este correo o escríbenos por WhatsApp.",
