@@ -218,6 +218,7 @@ export default function MensajesPage({ params }: { params: Promise<{ token: stri
               ))}
             </div>
             <MessageCardPreview
+              para={shown.para}
               mensaje={shown.mensaje.slice(0, MESSAGE_MAX_LENGTH)}
               firma={shown.firma}
               corazon={shown.corazon}
