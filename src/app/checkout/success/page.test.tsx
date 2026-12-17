@@ -54,6 +54,7 @@ beforeEach(() => {
   useCheckoutStore.getState().reset()
   search.value = `ventaId=${VENTA}`
   fetchMock.mockReset()
+  vi.stubGlobal("scrollTo", vi.fn())
   alertMock.mockReset()
   vi.stubGlobal("fetch", fetchMock)
   vi.stubGlobal("alert", alertMock)
@@ -426,19 +427,61 @@ describe("success page — Vivabox digital", () => {
     answers({ [regalos]: { ok: true, digital: true, links } })
     storeAfterPayment({ deliveryMethod: "digital" })
     render(<SuccessPage />)
-    expect(await screen.findByRole("button", { name: "Copiar link" })).toBeTruthy()
+    expect(await screen.findByRole("button", { name: "Copiar link de Camila" })).toBeTruthy()
     expect(screen.getByLabelText("Tu mensaje")).toBeTruthy()
   })
 
-  it("after saving, the envelope stays closed until the buyer opens it", async () => {
+  it("after saving, shows the envelope closing and then moves on to the links page", async () => {
     const u = userEvent.setup()
     answers({ [regalos]: { ok: true, digital: true, links } })
     storeAfterPayment({ deliveryMethod: "digital" })
     render(<SuccessPage />)
     await u.type(await screen.findByLabelText("Tu mensaje"), "Feliz cumple")
     await u.click(screen.getAllByRole("button", { name: "Guardar mensaje" })[0])
-    await u.click(await screen.findByRole("button", { name: "Ver mi mensaje" }))
-    expect(screen.getByRole("button", { name: "Cerrar" })).toBeTruthy()
+    expect(await screen.findByRole("button", { name: "Ver mi mensaje" })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: /Enviar por WhatsApp/ })).toBeNull()
+
+    expect(await screen.findByRole("link", { name: "Enviar por WhatsApp: Camila" }, { timeout: 3500 })).toBeTruthy()
+    expect(screen.queryByTestId("gift-preview")).toBeNull()
+    await u.click(screen.getByRole("button", { name: "Ver mensaje" }))
+    expect(screen.getByTestId("gift-preview").textContent).toContain("Feliz cumple")
+  })
+
+  it("still shows the links when they arrive after the cart has been emptied", async () => {
+    let release = () => {}
+    const slow = new Promise<void>(resolve => { release = resolve })
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === regalos) await slow
+      const map: Record<string, unknown> = {
+        [regalos]: { ok: true, digital: true, links },
+        [info]: { ok: true, quantity: 1, written: true },
+      }
+      return { json: async () => map[url] ?? { ok: true } }
+    })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    await waitFor(() => expect(useCheckoutStore.getState().ventaId).toBeNull())
+    await act(async () => release())
+    expect(await screen.findByRole("link", { name: "Enviar por WhatsApp: Camila" })).toBeTruthy()
+  })
+
+  it("asks for the links again when the first request fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let calls = 0
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === regalos && ++calls === 1) throw new Error("offline")
+      const map: Record<string, unknown> = {
+        [regalos]: { ok: true, digital: true, links },
+        [info]: { ok: true, quantity: 1, written: true },
+      }
+      return { json: async () => map[url] ?? { ok: true } }
+    })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12000)
+    })
+    expect(await screen.findByRole("link", { name: "Enviar por WhatsApp: Camila" })).toBeTruthy()
   })
 
   it("previews the letter while the buyer types", async () => {
@@ -501,7 +544,7 @@ describe("success page — Vivabox digital", () => {
     render(<SuccessPage />)
     const share = await screen.findByRole("link", { name: /Enviar por WhatsApp/ })
     expect(decodeURIComponent(share.getAttribute("href")!)).toContain(links[0].url)
-    expect(screen.getByText("Vivabox para Camila")).toBeTruthy()
+    expect(screen.getByText("Camila")).toBeTruthy()
   })
 
   it("shows no link while a transfer is still under review", async () => {
@@ -517,6 +560,26 @@ describe("success page — Vivabox digital", () => {
     expect(screen.queryByRole("link", { name: /Enviar por WhatsApp/ })).toBeNull()
   })
 
+  it("turns the link on by itself when the team confirms the transfer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    search.value = `ventaId=${VENTA}&pending=1&slug=vivabox`
+    const waiting = {
+      [info]: { ok: true, quantity: 1, written: true },
+      [regalos]: { ok: true, digital: true, links: [] },
+      "/api/checkout/manual-payment": { ok: true, status: "pending" },
+    }
+    answers(waiting)
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    expect(await screen.findByRole("heading", { name: "Ya casi está tu regalo" })).toBeTruthy()
+
+    answers({ ...waiting, [regalos]: { ok: true, digital: true, links }, "/api/checkout/manual-payment": { ok: true, status: "paid" } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12000)
+    })
+    expect(await screen.findByRole("link", { name: "Enviar por WhatsApp: Camila" })).toBeTruthy()
+  })
+
   it("keeps the link's place, disabled, while a transfer is under review", async () => {
     const u = userEvent.setup()
     search.value = `ventaId=${VENTA}&pending=1&slug=vivabox`
@@ -527,8 +590,8 @@ describe("success page — Vivabox digital", () => {
     storeAfterPayment({ deliveryMethod: "digital" })
     render(<SuccessPage />)
     await u.click((await screen.findAllByRole("button", { name: "Continuar sin mensaje" }))[0])
-    const send = await screen.findByRole("button", { name: "Enviar por WhatsApp" })
+    const send = await screen.findByRole("button", { name: /Enviar por WhatsApp/ })
     expect((send as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/Se activa aquí solo/)).toBeTruthy()
+    expect(screen.getByText(/se activa aquí, sin que hagas nada/)).toBeTruthy()
   })
 })
