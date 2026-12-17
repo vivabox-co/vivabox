@@ -82,18 +82,20 @@ export default function GiftLetterPreview({ para, mensaje, firma, animate = fals
           </p>
 
           <div
-            className="relative mx-auto transition-[margin] duration-[800ms] delay-[450ms]"
-            style={{ width: u(280), height: u(188), marginTop: open ? u(214) : u(40) }}
+            className="relative mx-auto transition-[margin] duration-[800ms]"
+            style={{ width: u(280), height: u(188), marginTop: open ? u(214) : u(40), transitionDelay: "450ms" }}
           >
             <div className="absolute inset-0 z-[1] bg-[#c95f15] shadow-[0_12px_22px_rgba(21,47,64,0.16)]" style={{ borderRadius: u(18) }} />
             <div
-              className={`${coveredByYourGrace.className} absolute z-[2] overflow-hidden bg-[#fffcf8] border border-[#f1e3d3] text-[#0b3c5d] shadow-[0_6px_18px_rgba(120,80,40,0.14)] transition-[transform,height] ease-[cubic-bezier(0.3,0.7,0.2,1)] ${open ? "duration-[900ms] delay-[400ms]" : "duration-[800ms]"}`}
+              className={`${coveredByYourGrace.className} absolute z-[2] overflow-hidden bg-[#fffcf8] border border-[#f1e3d3] text-[#0b3c5d] shadow-[0_6px_18px_rgba(120,80,40,0.14)] transition-[transform,height] ease-[cubic-bezier(0.3,0.7,0.2,1)] ${open ? "duration-[900ms]" : "duration-[800ms]"}`}
               style={{
                 left: u(14),
                 top: u(14),
                 width: u(252),
                 borderRadius: u(14),
                 height: u(open ? 272 : 164),
+                // La carta espera a que la solapa esté abierta antes de salir.
+                transitionDelay: open ? "400ms" : "0ms",
                 transform: open ? `translateY(${u(-216)})` : "none",
               }}
             >

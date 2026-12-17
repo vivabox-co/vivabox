@@ -421,6 +421,26 @@ describe("success page — Vivabox digital", () => {
     expect(await screen.findByRole("link", { name: /Enviar por WhatsApp/ })).toBeTruthy()
   })
 
+  it("shows the links before the message is written when arriving from the email's copy button", async () => {
+    search.value = `ventaId=${VENTA}&enviar=1`
+    answers({ [regalos]: { ok: true, digital: true, links } })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    expect(await screen.findByRole("button", { name: "Copiar link" })).toBeTruthy()
+    expect(screen.getByLabelText("Tu mensaje")).toBeTruthy()
+  })
+
+  it("after saving, the envelope stays closed until the buyer opens it", async () => {
+    const u = userEvent.setup()
+    answers({ [regalos]: { ok: true, digital: true, links } })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    await u.type(await screen.findByLabelText("Tu mensaje"), "Feliz cumple")
+    await u.click(screen.getAllByRole("button", { name: "Guardar mensaje" })[0])
+    await u.click(await screen.findByRole("button", { name: "Ver mi mensaje" }))
+    expect(screen.getByRole("button", { name: "Cerrar" })).toBeTruthy()
+  })
+
   it("previews the letter while the buyer types", async () => {
     const u = userEvent.setup()
     answers({ [regalos]: { ok: true, digital: true, links } })
@@ -495,5 +515,20 @@ describe("success page — Vivabox digital", () => {
     await screen.findByText("Verificando tu pago")
     await waitFor(() => expect(callsTo(regalos)).toBeGreaterThan(0))
     expect(screen.queryByRole("link", { name: /Enviar por WhatsApp/ })).toBeNull()
+  })
+
+  it("keeps the link's place, disabled, while a transfer is under review", async () => {
+    const u = userEvent.setup()
+    search.value = `ventaId=${VENTA}&pending=1&slug=vivabox`
+    answers({
+      [regalos]: { ok: true, digital: true, links: [] },
+      "/api/checkout/manual-payment": { ok: true, status: "pending" },
+    })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    await u.click((await screen.findAllByRole("button", { name: "Continuar sin mensaje" }))[0])
+    const send = await screen.findByRole("button", { name: "Enviar por WhatsApp" })
+    expect((send as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/Se activa aquí solo/)).toBeTruthy()
   })
 })

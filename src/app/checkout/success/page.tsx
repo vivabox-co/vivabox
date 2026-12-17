@@ -12,7 +12,7 @@ import { whatsappLink } from "@/utils/whatsappLink"
 import PersonalMessageForm from "../components/PersonalMessageForm"
 import PerBoxMessageForm, { resolveCaja, type CajaDraft } from "../components/PerBoxMessageForm"
 import MessageCardPreview from "../components/MessageCardPreview"
-import GiftLinks from "../components/GiftLinks"
+import GiftLinks, { PendingGiftLinks } from "../components/GiftLinks"
 import GiftLetterPreview from "../components/GiftLetterPreview"
 import DigitalMessageForm, { GiftPills } from "../components/DigitalMessageForm"
 import type { GiftLink } from "@/features/checkout/digitalGifts"
@@ -51,6 +51,9 @@ function SuccessPageContent() {
   const ventaId = searchParams.get("ventaId") || ""
   const pending = searchParams.get("pending") === "1"
   const slug = searchParams.get("slug") || ""
+  // Botón "Copiar link" del correo: los links se muestran aunque el mensaje
+  // aún no esté escrito.
+  const fromEmailLinks = searchParams.get("enviar") === "1"
 
   // En modo pending el cliente llega apenas toca "Ya hice el pago": escribe su
   // mensaje mientras el equipo verifica, y esta página detecta la confirmación.
@@ -87,6 +90,7 @@ function SuccessPageContent() {
   // traer el nombre de quien recibe.
   const [gifts, setGifts] = useState<{ digital: boolean; links: GiftLink[] } | null>(null)
   const [para, setPara] = useState("")
+  const [linksRetry, setLinksRetry] = useState(0)
 
   useEffect(() => {
     if (!hasHydrated || !ventaId) return
@@ -102,7 +106,15 @@ function SuccessPageContent() {
     return () => {
       cancelled = true
     }
-  }, [hasHydrated, ventaId, payment, phase])
+  }, [hasHydrated, ventaId, payment, phase, linksRetry])
+
+  // Pagada pero los links no llegaron (red, servidor): se vuelven a pedir.
+  const missingLinks = payment === "paid" && !!gifts?.digital && gifts.links.length === 0
+  useEffect(() => {
+    if (!missingLinks) return
+    const interval = setInterval(() => setLinksRetry(n => n + 1), STATUS_POLL_INTERVAL_MS)
+    return () => clearInterval(interval)
+  }, [missingLinks])
 
   // Snapshot of the order, taken once after hydration and always before the
   // store is reset (that happens only once the payment is confirmed).
@@ -343,6 +355,12 @@ function SuccessPageContent() {
         : "Tu link de regalo aparece apenas confirmemos tu pago."}
     </p>
   )
+  // Los links solo aparecen con el mensaje guardado (o saltado): así nadie
+  // envía su regalo sin el mensaje. Salvo si viene a buscarlos desde el correo.
+  const readyLinks = payment === "paid" && gifts && gifts.links.length > 0 ? gifts.links : null
+  const linksBlock = readyLinks
+    ? (!writing || fromEmailLinks) && <GiftLinks links={readyLinks} writing={writing} />
+    : digital && !writing && !!ventaId && <PendingGiftLinks quantity={quantity} paid={payment === "paid"} />
   const closing = (
     <>
       <p className="text-center text-sm text-[#6B6B6B]">
@@ -473,7 +491,9 @@ function SuccessPageContent() {
             right-hand neighbour at the same level (cards stretch to equal height). */}
         <div className={`grid gap-6 ${(digital ? writing || !!giftCard : showCard) ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-8" : ""}`}>
 
-          {/* ROW 1 — confirmation | destination */}
+          {/* ROW 1 — links de regalo y confirmación | destination */}
+          <div className="space-y-6">
+          {linksBlock}
           <div className="vb-card p-5 space-y-3">
             {payment === "paid" ? (
               <>
@@ -504,6 +524,7 @@ function SuccessPageContent() {
                 Te avisaremos con las novedades del envío
               </div>
             )}
+          </div>
           </div>
 
           {order && order.destinationName && !digital ? (
@@ -568,12 +589,6 @@ function SuccessPageContent() {
                   {digital && waitingLink}
                 </div>
               </>
-            )}
-
-            {/* Los links solo aparecen con el mensaje guardado (o saltado): así
-                nadie envía su regalo sin el mensaje. */}
-            {payment === "paid" && !writing && gifts && gifts.links.length > 0 && (
-              <GiftLinks links={gifts.links} writing={writing} />
             )}
 
             {(phase === "already" || (phase === "saved" && !digital)) && (
