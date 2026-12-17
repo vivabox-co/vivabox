@@ -18,9 +18,6 @@ import {
   type Place,
 } from "./filters";
 
-// The label on the photo takes the category colour; orange and green need dark text.
-const DARK_LABEL_TEXT = new Set(["gastronomia", "estancias"]);
-
 const vivabox = boxes.find((box) => box.slug === "vivabox") ?? boxes[0];
 const MODAL_CTA = {
   href: `/cajas/${vivabox.slug}`,
@@ -62,9 +59,7 @@ function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }
         <span aria-hidden="true" className={`absolute inset-y-0 left-0 z-10 w-1.5 ${color.dot}`} />
         {label && (
           <span
-            className={`absolute top-2.5 left-4 z-10 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold leading-none ${color.bg} ${
-              DARK_LABEL_TEXT.has(exp.category) ? "text-[#18140F]" : "text-white"
-            }`}
+            className={`absolute top-2.5 left-4 z-10 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold leading-none text-white ${color.bg}`}
           >
             {label}
           </span>
