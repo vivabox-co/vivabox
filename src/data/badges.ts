@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react"
 import {
-  Sparkles,
+  HandHeart,
   Waves,
   VolumeX,
   MonitorOff,
@@ -86,7 +86,7 @@ export type Badge = { key: string; label: string; icon: LucideIcon }
 export const BADGE_REGISTRY: Record<string, { label: string; icon: LucideIcon }> = {
 
   // Bienestar
-  tratamiento: { label: "Tratamiento", icon: Sparkles },
+  tratamiento: { label: "Tratamiento", icon: HandHeart },
   circuito_spa: { label: "Spa", icon: Waves },
   en_silencio: { label: "En silencio", icon: VolumeX },
   sin_pantallas: { label: "Sin pantallas", icon: MonitorOff },

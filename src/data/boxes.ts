@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react"
 
 import {
   Coffee,
-  Sparkles,
+  Flower2,
   Mountain,
 } from "lucide-react"
 
@@ -64,7 +64,7 @@ export const boxes: Vivabox[] = [
 
     examples: [
       { label: "Brunch", icon: Coffee },
-      { label: "Masajes", icon: Sparkles },
+      { label: "Masajes", icon: Flower2 },
       { label: "Karting", icon: Mountain },
     ],
 

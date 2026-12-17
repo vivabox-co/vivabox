@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { Package, CheckCircle2, Truck, Mail, Sparkles, Loader2, ArrowRight, MessageCircle, Clock, AlertCircle } from "lucide-react"
+import { Package, CheckCircle2, Truck, Mail, PenLine, Send, Loader2, ArrowRight, MessageCircle, Clock, AlertCircle } from "lucide-react"
 import CheckoutProgress from "../CheckoutProgress"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { MESSAGE_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow, signatureText } from "@/features/checkout/personalMessage"
@@ -12,7 +12,7 @@ import { whatsappLink } from "@/utils/whatsappLink"
 import PersonalMessageForm from "../components/PersonalMessageForm"
 import PerBoxMessageForm, { resolveCaja, type CajaDraft } from "../components/PerBoxMessageForm"
 import MessageCardPreview from "../components/MessageCardPreview"
-import GiftLinks, { PendingGiftLinks } from "../components/GiftLinks"
+import GiftReady, { GiftList } from "../components/GiftLinks"
 import GiftLetterPreview from "../components/GiftLetterPreview"
 import DigitalMessageForm, { GiftPills } from "../components/DigitalMessageForm"
 import type { GiftLink } from "@/features/checkout/digitalGifts"
@@ -37,6 +37,9 @@ type MessagePhase = "writing" | "saved" | "already" | "skipped"
 type PaymentPhase = "paid" | "verifying" | "rejected"
 
 const STATUS_POLL_INTERVAL_MS = 5000
+const LINKS_TIMEOUT_MS = 15000
+// Lo que tarda el sobre en cerrarse, con un instante para verlo cerrado.
+const ENVELOPE_CLOSE_MS = 2000
 
 export default function SuccessPage() {
   return (
@@ -61,6 +64,10 @@ function SuccessPageContent() {
 
   const hasHydrated = useCheckoutStore(s => s.hasHydrated)
   const reset = useCheckoutStore(s => s.reset)
+  // reset() devuelve hasHydrated a false: lo que pide datos de la venta se
+  // queda con el primer true, o se cancelaría al vaciar el carrito.
+  const [ready, setReady] = useState(hasHydrated)
+  if (hasHydrated && !ready) setReady(true)
 
   // Snapshot taken once the store has hydrated and right before it is reset,
   // so the nav cart badge clears while this page keeps its recap.
@@ -90,31 +97,40 @@ function SuccessPageContent() {
   // traer el nombre de quien recibe.
   const [gifts, setGifts] = useState<{ digital: boolean; links: GiftLink[] } | null>(null)
   const [para, setPara] = useState("")
-  const [linksRetry, setLinksRetry] = useState(0)
 
+  // Se reintenta mientras no haya respuesta (red, servidor) o falten los links
+  // de una venta pagada. Cada intento espera al anterior: uno lento no se pisa.
   useEffect(() => {
-    if (!hasHydrated || !ventaId) return
+    if (!ready || !ventaId) return
     let cancelled = false
+    let retry: ReturnType<typeof setTimeout> | undefined
 
-    fetch(`/api/checkout/regalos?ventaId=${encodeURIComponent(ventaId)}`)
-      .then(res => res.json())
-      .then(data => {
-        if (!cancelled && data.ok && Array.isArray(data.links)) setGifts({ digital: data.digital === true, links: data.links })
-      })
-      .catch(() => {})
+    async function load() {
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), LINKS_TIMEOUT_MS)
+      let done = false
+      try {
+        const res = await fetch(`/api/checkout/regalos?ventaId=${encodeURIComponent(ventaId)}`, { signal: controller.signal })
+        const data = await res.json()
+        if (cancelled) return
+        if (data.ok && Array.isArray(data.links)) {
+          setGifts({ digital: data.digital === true, links: data.links })
+          done = data.digital !== true || data.links.length > 0 || payment !== "paid"
+        }
+      } catch {
+        // El siguiente intento lo reintenta.
+      } finally {
+        clearTimeout(timeout)
+      }
+      if (!cancelled && !done) retry = setTimeout(load, STATUS_POLL_INTERVAL_MS)
+    }
 
+    load()
     return () => {
       cancelled = true
+      clearTimeout(retry)
     }
-  }, [hasHydrated, ventaId, payment, phase, linksRetry])
-
-  // Pagada pero los links no llegaron (red, servidor): se vuelven a pedir.
-  const missingLinks = payment === "paid" && !!gifts?.digital && gifts.links.length === 0
-  useEffect(() => {
-    if (!missingLinks) return
-    const interval = setInterval(() => setLinksRetry(n => n + 1), STATUS_POLL_INTERVAL_MS)
-    return () => clearInterval(interval)
-  }, [missingLinks])
+  }, [ready, ventaId, payment, phase])
 
   // Snapshot of the order, taken once after hydration and always before the
   // store is reset (that happens only once the payment is confirmed).
@@ -140,7 +156,7 @@ function SuccessPageContent() {
   // The number of boxes comes from the order itself: the cart is emptied once
   // the payment is confirmed, and the Bre-B email link opens this page cold.
   useEffect(() => {
-    if (!hasHydrated || !ventaId) return
+    if (!ready || !ventaId) return
     let cancelled = false
 
     fetch(`/api/checkout/message?ventaId=${encodeURIComponent(ventaId)}`)
@@ -156,7 +172,7 @@ function SuccessPageContent() {
     return () => {
       cancelled = true
     }
-  }, [hasHydrated, ventaId])
+  }, [ready, ventaId])
 
   // The payment already completes the venta on its own; this call is only a
   // safety net (idempotent), then the checkout store is cleared. It waits for
@@ -235,6 +251,23 @@ function SuccessPageContent() {
   }
 
   const digital = gifts?.digital ?? (order ? !order.isPhysical : false)
+
+  // Digital con mensaje recién guardado: se ve el sobre cerrarse y después
+  // llega la página de los links.
+  const [envelopeClosed, setEnvelopeClosed] = useState(false)
+  const closingEnvelope = digital && phase === "saved" && !envelopeClosed
+  const envelopeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!closingEnvelope) return
+    envelopeRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" })
+    const timer = setTimeout(() => setEnvelopeClosed(true), ENVELOPE_CLOSE_MS)
+    return () => clearTimeout(timer)
+  }, [closingEnvelope])
+
+  const giftReady = digital && phase !== "writing" && !closingEnvelope && !!ventaId && payment !== "rejected"
+  useEffect(() => {
+    if (giftReady) window.scrollTo(0, 0)
+  }, [giftReady])
 
   // The message can only be written now, once: saving or skipping both lock it.
   async function handleMessage(withMessage: boolean) {
@@ -358,9 +391,17 @@ function SuccessPageContent() {
   // Los links solo aparecen con el mensaje guardado (o saltado): así nadie
   // envía su regalo sin el mensaje. Salvo si viene a buscarlos desde el correo.
   const readyLinks = payment === "paid" && gifts && gifts.links.length > 0 ? gifts.links : null
-  const linksBlock = readyLinks
-    ? (!writing || fromEmailLinks) && <GiftLinks links={readyLinks} writing={writing} />
-    : digital && !writing && !!ventaId && <PendingGiftLinks quantity={quantity} paid={payment === "paid"} />
+  const linksBlock = readyLinks && writing && fromEmailLinks && (
+    <section aria-labelledby="gift-links-title" className="space-y-3">
+      <div className="px-1 space-y-1">
+        <h2 id="gift-links-title" className="font-semibold text-ink">
+          {readyLinks.length > 1 ? "Tus links de regalo" : "Tu link de regalo"}
+        </h2>
+        <p className="text-sm text-[#6B6B6B]">Te recomendamos escribir tu mensaje antes de enviarlo.</p>
+      </div>
+      <GiftList quantity={quantity} links={readyLinks} />
+    </section>
+  )
   const closing = (
     <>
       <p className="text-center text-sm text-[#6B6B6B]">
@@ -417,6 +458,15 @@ function SuccessPageContent() {
       </button>
     </div>
   )
+
+  if (giftReady) {
+    return (
+      <>
+        <CheckoutProgress current="enviar" completed={payment === "paid"} />
+        <GiftReady paid={payment === "paid"} reference={reference} quantity={quantity} links={readyLinks} messages={savedCards} />
+      </>
+    )
+  }
 
   return (
     <>
@@ -502,7 +552,11 @@ function SuccessPageContent() {
                   Te enviamos la confirmación por correo
                 </div>
                 <div className="flex items-center gap-2 text-sm text-ink/80">
-                  <Sparkles size={16} strokeWidth={2} className="text-primary shrink-0" />
+                  {!digital
+                    ? <Package size={16} strokeWidth={2} className="text-primary shrink-0" />
+                    : writing
+                      ? <PenLine size={16} strokeWidth={2} className="text-primary shrink-0" />
+                      : <Send size={16} strokeWidth={2} className="text-primary shrink-0" />}
                   {!digital ? "Estamos preparando tu Vivabox" : writing ? "Escribe tu mensaje y después lo envías por WhatsApp" : "Ya la puedes enviar por WhatsApp"}
                 </div>
               </>
@@ -626,11 +680,11 @@ function SuccessPageContent() {
             )}
 
             {/* Con la carta a la vista (digital), el cierre va debajo de ella en móvil. */}
-            {!writing && (giftCard ? <div className="hidden lg:block space-y-6">{closing}</div> : closing)}
+            {!writing && !closingEnvelope && (giftCard ? <div className="hidden lg:block space-y-6">{closing}</div> : closing)}
           </div>
 
           {giftCard && (
-            <div className="space-y-3 self-start lg:sticky lg:top-24">
+            <div ref={envelopeRef} className="space-y-3 self-start lg:sticky lg:top-24">
               {giftChoices.length > 1 && <GiftPills cajas={giftChoices} selected={Math.min(previewIndex, giftChoices.length - 1)} onSelect={setPreviewIndex} />}
               <p className="text-xs text-[#6B6B6B] text-center">
                 {writing ? "Así lo va a ver al abrir su regalo" : "Mensaje guardado. Así lo va a recibir."}
@@ -642,7 +696,7 @@ function SuccessPageContent() {
                 animate={phase === "saved"}
               />
               {writing && <div className="lg:hidden">{waitingLink}</div>}
-              {!writing && <div className="lg:hidden space-y-6 pt-3">{closing}</div>}
+              {!writing && !closingEnvelope && <div className="lg:hidden space-y-6 pt-3">{closing}</div>}
             </div>
           )}
 
