@@ -36,7 +36,7 @@ const PLACE_OPTIONS: { value: Place; label: string }[] = [
   { value: "fuera", label: "Fuera de la ciudad" },
 ];
 
-function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }) {
+function ExperienceCard({ exp, showCategory, onOpen }: { exp: Experience; showCategory: boolean; onOpen: () => void }) {
   const city = formatCity(exp.city);
   const people = compactPeople(exp.format);
   const color = CATEGORY_COLORS[exp.category] ?? DEFAULT_CATEGORY_COLOR;
@@ -57,7 +57,7 @@ function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }
           className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
         <span aria-hidden="true" className={`absolute inset-y-0 left-0 z-10 w-1.5 ${color.dot}`} />
-        {label && (
+        {showCategory && label && (
           <span
             className={`absolute top-2.5 left-4 z-10 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold leading-none text-white ${color.bg}`}
           >
@@ -91,9 +91,11 @@ function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }
 
 function ExperienceRow({
   items,
+  showCategory,
   onOpen,
 }: {
   items: Experience[];
+  showCategory: boolean;
   onOpen: (exp: Experience) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -144,6 +146,7 @@ function ExperienceRow({
           <ExperienceCard
             key={`${exp.category}|${exp.title}|${exp.city}|${exp.format}`}
             exp={exp}
+            showCategory={showCategory}
             onOpen={() => onOpen(exp)}
           />
         ))}
@@ -303,7 +306,7 @@ export default function ExperiencesGrid({ experiences }: { experiences: Experien
       ) : (
         <div className="mt-2">
           {/* The key sends the row back to its first card when the tab or the filters change. */}
-          <ExperienceRow key={`${tab}|${filters.people}|${filters.place}`} items={items} onOpen={setSelected} />
+          <ExperienceRow key={`${tab}|${filters.people}|${filters.place}`} items={items} showCategory={tab === "all"} onOpen={setSelected} />
         </div>
       )}
 
