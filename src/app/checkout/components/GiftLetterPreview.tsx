@@ -101,7 +101,7 @@ export default function GiftLetterPreview({ para, mensaje, firma, animate = fals
             >
               <span
                 ref={textRef}
-                className="absolute flex flex-col overflow-x-hidden overflow-y-auto leading-[1.22] [overflow-wrap:anywhere]"
+                className="absolute flex flex-col overflow-x-hidden overflow-y-auto leading-[1.22] [overflow-wrap:anywhere] [&>:first-child]:mt-auto [&>:last-child]:mb-auto"
                 style={{ top: u(12), left: u(16), right: u(16), height: u(186) }}
               >
                 {nombre && <span className="block text-[1.1em] mb-[0.24em]">{nombre},</span>}
