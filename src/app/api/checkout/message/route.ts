@@ -16,7 +16,8 @@ const WRITABLE = "status.in.(paid,completed),and(status.in.(reserved,expired),or
 // La page de confirmation a besoin du nombre de boîtes pour proposer un message
 // par boîte. Le panier local est vidé après le paiement et le lien du correo
 // Bre-B ouvre la page sans panier : le nombre vient donc d'ici. Aucun texte de
-// message n'est renvoyé.
+// message n'est renvoyé, seulement « written » : la page sait ainsi, rouverte,
+// qu'elle doit montrer les liens cadeaux au lieu du formulaire.
 export async function GET(req: Request) {
   try {
     const ventaId = new URL(req.url).searchParams.get("ventaId")
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
 
     const { data: venta, error } = await getSupabase()
       .from("ventas")
-      .select("quantity")
+      .select("quantity, message_mensaje")
       .eq("id", ventaId)
       .maybeSingle()
 
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
     }
     if (!venta) return NextResponse.json({ ok: false, error: "NOT_FOUND" })
 
-    return NextResponse.json({ ok: true, quantity: venta.quantity })
+    return NextResponse.json({ ok: true, quantity: venta.quantity, written: typeof venta.message_mensaje === "string" })
   } catch (error) {
     console.error("MESSAGE INFO ERROR:", error)
     return NextResponse.json({ ok: false, error: "SERVER_ERROR" })
@@ -53,8 +54,10 @@ function clean(value: unknown, max: number): string {
 // Deux formes :
 // - { mensaje, de } : un seul message pour toutes les boîtes (comme avant).
 // - { cajas: [{ para, mensaje, de }] } : un message par boîte, une entrée par
-//   boîte de la commande, « para » obligatoire. Rangé dans message_cajas, avec
-//   un texte lisible de toutes les boîtes dans message_mensaje.
+//   boîte de la commande, « para » obligatoire sauf en digital (prénoms
+//   facultatifs : le destinataire lit alors « Para ti »). Rangé dans
+//   message_cajas, avec un texte lisible de toutes les boîtes dans
+//   message_mensaje.
 export async function POST(req: Request) {
   try {
     const { ventaId, mensaje, de, cajas, para } = await req.json()
@@ -73,13 +76,9 @@ export async function POST(req: Request) {
 
       const list: CajaMensaje[] = cleanCajas(cajas)
 
-      if (list.some(caja => !caja.para)) {
-        return NextResponse.json({ ok: false, error: "MISSING_PARA" })
-      }
-
       const { data: venta, error: readError } = await supabase
         .from("ventas")
-        .select("quantity")
+        .select("quantity, delivery_type")
         .eq("id", ventaId)
         .maybeSingle()
 
@@ -88,6 +87,9 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: "SERVER_ERROR" })
       }
       if (!venta) return NextResponse.json({ ok: false, error: "NOT_FOUND" })
+      if (venta.delivery_type !== "digital" && list.some(caja => !caja.para)) {
+        return NextResponse.json({ ok: false, error: "MISSING_PARA" })
+      }
       if (venta.quantity !== list.length) {
         return NextResponse.json({ ok: false, error: "INVALID_CAJAS" })
       }

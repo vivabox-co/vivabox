@@ -17,6 +17,8 @@ vi.mock("../components/MessageCardPreview", () => ({
   ),
 }))
 
+vi.mock("@/lib/fonts", () => ({ coveredByYourGrace: { className: "" } }))
+
 import SuccessPage from "./page"
 
 const VENTA = "0a1b2c3d-1111-2222-3333-444455556666"
@@ -404,8 +406,77 @@ describe("success page — Vivabox digital", () => {
   const regalos = `/api/checkout/regalos?ventaId=${VENTA}`
   const links = [{ url: "https://app.vivabox.com.co/r/aaaa2222", para: "Camila" }]
 
-  it("shows the gift link, ready to send by WhatsApp, once paid", async () => {
+  const info = `/api/checkout/message?ventaId=${VENTA}`
+
+  it("keeps the gift link back until the message is saved or skipped", async () => {
+    const u = userEvent.setup()
     answers({ [regalos]: { ok: true, digital: true, links } })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    expect(await screen.findByTestId("gift-preview")).toBeTruthy()
+    await waitFor(() => expect(callsTo(regalos)).toBeGreaterThan(0))
+    expect(screen.queryByRole("link", { name: /Enviar por WhatsApp/ })).toBeNull()
+
+    await u.click(screen.getAllByRole("button", { name: "Continuar sin mensaje" })[0])
+    expect(await screen.findByRole("link", { name: /Enviar por WhatsApp/ })).toBeTruthy()
+  })
+
+  it("previews the letter while the buyer types", async () => {
+    const u = userEvent.setup()
+    answers({ [regalos]: { ok: true, digital: true, links } })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    await u.type(await screen.findByLabelText("¿Para quién es?"), "Camila")
+    await u.type(screen.getByLabelText("Tu mensaje"), "Feliz cumple")
+    const preview = screen.getByTestId("gift-preview").textContent
+    expect(preview).toContain("Para Camila")
+    expect(preview).toContain("Feliz cumple")
+  })
+
+  it("same message for several gifts: the names are optional and saved per gift", async () => {
+    const u = userEvent.setup()
+    answers({ [regalos]: { ok: true, digital: true, links: [] }, [info]: { ok: true, quantity: 3 } })
+    storeAfterPayment({ deliveryMethod: "digital", quantity: 3 })
+    render(<SuccessPage />)
+    await u.type(await screen.findByLabelText("Nombre 2"), "Andrés")
+    await u.type(screen.getByLabelText("Tu mensaje"), "Gracias")
+    await u.click(screen.getAllByRole("button", { name: "Guardar mensaje" })[0])
+    const card = { mensaje: "Gracias", de: "Ana Pérez" }
+    expect(bodyOf("/api/checkout/message")).toEqual({
+      ventaId: VENTA,
+      cajas: [{ para: "", ...card }, { para: "Andrés", ...card }, { para: "", ...card }],
+    })
+  })
+
+  it("a different message for each gift: switch by name, and every gift needs one", async () => {
+    const u = userEvent.setup()
+    answers({ [regalos]: { ok: true, digital: true, links: [] }, [info]: { ok: true, quantity: 2 } })
+    storeAfterPayment({ deliveryMethod: "digital", quantity: 2 })
+    render(<SuccessPage />)
+    await u.click(await screen.findByRole("button", { name: "Un mensaje distinto para cada uno" }))
+    await u.type(screen.getByLabelText("¿Para quién es? *"), "Camila")
+    await u.type(screen.getByLabelText("Tu mensaje"), "Con amor")
+
+    await u.click(screen.getAllByRole("button", { name: "Guardar mensajes" })[0])
+    expect(screen.getByText("Escribe para quién es este regalo.")).toBeTruthy() // jumps to the gift without a name
+    expect(bodyOf("/api/checkout/message")).toBeNull()
+
+    await u.type(screen.getByLabelText("¿Para quién es? *"), "Sofi")
+    await u.clear(screen.getByLabelText("Tu mensaje"))
+    await u.type(screen.getByLabelText("Tu mensaje"), "Gracias")
+    expect(screen.getByTestId("gift-preview").textContent).toContain("Para Sofi")
+    await u.click(screen.getAllByRole("button", { name: "Guardar mensajes" })[0])
+    expect(bodyOf("/api/checkout/message")).toEqual({
+      ventaId: VENTA,
+      cajas: [
+        { para: "Camila", mensaje: "Con amor", de: "Ana Pérez" },
+        { para: "Sofi", mensaje: "Gracias", de: "Ana Pérez" },
+      ],
+    })
+  })
+
+  it("shows the links right away when the page is reopened after the message was written", async () => {
+    answers({ [regalos]: { ok: true, digital: true, links }, [info]: { ok: true, quantity: 1, written: true } })
     storeAfterPayment({ deliveryMethod: "digital" })
     render(<SuccessPage />)
     const share = await screen.findByRole("link", { name: /Enviar por WhatsApp/ })
