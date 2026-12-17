@@ -19,9 +19,8 @@ import { boxes } from "@/data/boxes"
 import { getBoxProductSchema } from "@/data/boxSchema"
 import { getExperienceSchemaItems } from "@/services/experiences"
 
-// Force per-request rendering so the "Ejemplos de experiencias" shuffle
-// (Math.random() in src/services/experiences.ts) re-runs on every reload
-// instead of being frozen into the statically cached HTML.
+// Rendered per request, so the order of the "Ejemplos de experiencias" cards
+// is not frozen into statically cached HTML.
 export const dynamic = "force-dynamic"
 
 // Known slugs are allow-listed so Next.js's router rejects any other slug
@@ -141,7 +140,7 @@ export default async function BoxPage({ params }: PageProps) {
 
         <BoxWhyItWorks />
 
-        <BoxExperienceExamples />
+        <BoxExperienceExamples slug={box.slug} price={box.price} />
 
         <BrandRibbon />
 

@@ -34,7 +34,7 @@ type Experience = {
 type Props = {
   experience: Experience | null
   onClose: () => void
-  /** Optional buy button under the content (homepage only). */
+  /** Optional buy button under the content. */
   cta?: { href: string; label: string }
 }
 

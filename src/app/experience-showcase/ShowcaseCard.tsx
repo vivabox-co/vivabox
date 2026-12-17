@@ -3,8 +3,7 @@ import { MapPin, Users } from "lucide-react";
 import type { Experience } from "@/types/experience";
 import { CATEGORY_COLORS, DEFAULT_CATEGORY_COLOR, formatCity, formatPeopleCount } from "@/data/categories";
 
-// Simplified read-only variant of the .vb-card used in ExperiencesGrid/
-// BoxExperienceExamplesGrid -- no click/modal, no hover state, since this
+// Simplified read-only variant of the .vb-card -- no click/modal, no hover state, since this
 // card only ever appears inside the auto-scrolling /experience-showcase
 // marquee (see docs/03_visual-identity.md for the source card style).
 export default function ShowcaseCard({ experience }: { experience: Experience }) {
