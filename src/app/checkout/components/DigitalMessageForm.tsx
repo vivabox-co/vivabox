@@ -1,6 +1,7 @@
 "use client"
 
 import { AlertCircle, PenLine } from "lucide-react"
+import Corazon from "./Corazon"
 import { MESSAGE_MAX_LENGTH, PARA_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow } from "@/features/checkout/personalMessage"
 import { resolveCaja, type CajaDraft, type CommonMessage } from "./PerBoxMessageForm"
 
@@ -172,6 +173,7 @@ export default function DigitalMessageForm({
           className="size-[18px] accent-primary"
         />
         Añadir un corazón junto a tu firma
+        <Corazon className="text-[19px] text-primary" />
       </label>
     </div>
   )

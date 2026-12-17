@@ -1,6 +1,7 @@
 "use client"
 
-import { AlertCircle, Heart, RotateCcw } from "lucide-react"
+import { AlertCircle, RotateCcw } from "lucide-react"
+import Corazon from "./Corazon"
 import { MESSAGE_MAX_LENGTH, PARA_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow } from "@/features/checkout/personalMessage"
 
 // Une boîte en cours d'écriture. null = suit le message commun (ou la
@@ -155,12 +156,7 @@ export default function PerBoxMessageForm({ cajas, common, showErrors, onChange,
                   aria-label="Añadir un corazón junto a la firma"
                   className="vb-btn-soft shrink-0 !w-12 !h-12 !p-0 flex items-center justify-center"
                 >
-                  <Heart
-                    size={20}
-                    strokeWidth={1.9}
-                    className={value.corazon ? "text-primary fill-primary" : "text-[#6B6B6B]"}
-                    aria-hidden="true"
-                  />
+                  <Corazon className={`text-[22px] ${value.corazon ? "text-primary" : "text-[#6B6B6B]"}`} />
                 </button>
               </div>
             </div>

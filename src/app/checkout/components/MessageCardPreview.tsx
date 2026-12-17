@@ -1,7 +1,7 @@
 "use client"
 
 import { useLayoutEffect, useRef } from "react"
-import { Heart } from "lucide-react"
+import Corazon from "./Corazon"
 import { coveredByYourGrace } from "@/lib/fonts"
 
 type Props = {
@@ -59,7 +59,7 @@ export default function MessageCardPreview({ mensaje, firma, corazon, className 
         {(firma || corazon) && (
           <div className="mt-[0.5em] flex items-center justify-end gap-[0.3em] text-right">
             <span>{firma}</span>
-            {corazon && <Heart className="size-[1em] shrink-0" strokeWidth={1.75} aria-hidden="true" />}
+            {corazon && <Corazon />}
           </div>
         )}
       </div>

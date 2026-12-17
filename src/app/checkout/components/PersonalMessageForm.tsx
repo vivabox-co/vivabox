@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react"
 import { AlertCircle, Gift, PenLine, UsersRound } from "lucide-react"
+import Corazon from "./Corazon"
 import { MESSAGE_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow } from "@/features/checkout/personalMessage"
 
 type Props = {
@@ -139,6 +140,7 @@ export default function PersonalMessageForm({
           className="size-[18px] accent-primary"
         />
         Añadir un corazón junto a tu firma
+        <Corazon className="text-[19px] text-primary" />
       </label>
 
       {several && onPersonalize && (
