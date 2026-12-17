@@ -18,7 +18,8 @@ import {
   type Place,
 } from "./filters";
 
-const MIXED_ROW_SIZE = 10;
+// The label on the photo takes the category colour; orange and green need dark text.
+const DARK_LABEL_TEXT = new Set(["gastronomia", "estancias"]);
 
 const vivabox = boxes.find((box) => box.slug === "vivabox") ?? boxes[0];
 const MODAL_CTA = {
@@ -38,44 +39,39 @@ const PLACE_OPTIONS: { value: Place; label: string }[] = [
   { value: "fuera", label: "Fuera de la ciudad" },
 ];
 
-function ExperienceCard({
-  exp,
-  position,
-  onOpen,
-}: {
-  exp: Experience;
-  /** "3 / 16", only in an opened category. */
-  position?: string;
-  onOpen: () => void;
-}) {
+function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: () => void }) {
   const city = formatCity(exp.city);
   const people = compactPeople(exp.format);
-  const large = !!position;
+  const color = CATEGORY_COLORS[exp.category] ?? DEFAULT_CATEGORY_COLOR;
+  const label = CATEGORIES.find((c) => c.key === exp.category)?.label;
 
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`group relative flex flex-col shrink-0 overflow-hidden rounded-[20px] bg-white text-left text-[#18140F] shadow-[0_8px_22px_rgba(24,20,15,0.08)] cursor-pointer transition-transform duration-300 hover:-translate-y-[2px] ${
-        large ? "w-[250px] lg:w-[300px]" : "w-[210px] lg:w-[260px]"
-      }`}
+      className="group relative flex w-[210px] shrink-0 flex-col overflow-hidden rounded-[20px] bg-white text-left text-[#18140F] shadow-[0_8px_22px_rgba(24,20,15,0.08)] cursor-pointer transition-transform duration-300 hover:-translate-y-[2px] lg:w-[260px]"
     >
-      <span className={`relative block w-full overflow-hidden ${large ? "h-[185px] lg:h-[215px]" : "h-[140px] lg:h-[170px]"}`}>
+      <span className="relative block h-[140px] w-full overflow-hidden lg:h-[170px]">
         <Image
           src={exp.image || "/images/box-includes/vivabox-caja-regalo.webp"}
           alt={city ? `${exp.title} en ${city}` : exp.title}
           fill
-          sizes={large ? "(min-width: 1024px) 300px, 250px" : "(min-width: 1024px) 260px, 210px"}
+          sizes="(min-width: 1024px) 260px, 210px"
           className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
-        {position && (
-          <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-white px-2.5 py-[5px] text-[11.5px] font-bold">
-            {position}
+        <span aria-hidden="true" className={`absolute inset-y-0 left-0 z-10 w-1.5 ${color.dot}`} />
+        {label && (
+          <span
+            className={`absolute top-2.5 left-4 z-10 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold leading-none ${color.bg} ${
+              DARK_LABEL_TEXT.has(exp.category) ? "text-[#18140F]" : "text-white"
+            }`}
+          >
+            {label}
           </span>
         )}
       </span>
 
-      <span className="flex flex-col gap-1.5 px-3 pt-2.5 pb-3">
+      <span className="flex flex-col gap-1.5 py-2.5 pl-4 pr-3 pb-3">
         <span className="text-sm font-semibold leading-tight">{exp.title}</span>
         {(city || people) && (
           <span className="flex items-center gap-3 text-xs text-[#6B6358]">
@@ -100,11 +96,9 @@ function ExperienceCard({
 
 function ExperienceRow({
   items,
-  opened,
   onOpen,
 }: {
   items: Experience[];
-  opened?: boolean;
   onOpen: (exp: Experience) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -151,11 +145,10 @@ function ExperienceRow({
       </button>
 
       <div ref={scrollRef} className="flex gap-3 lg:gap-4 overflow-x-auto no-scrollbar px-5 lg:px-6 pt-1.5 pb-4">
-        {items.map((exp, i) => (
+        {items.map((exp) => (
           <ExperienceCard
             key={`${exp.category}|${exp.title}|${exp.city}|${exp.format}`}
             exp={exp}
-            position={opened ? `${i + 1} / ${items.length}` : undefined}
             onOpen={() => onOpen(exp)}
           />
         ))}
@@ -264,46 +257,19 @@ function FilterSheet({
 export default function ExperiencesGrid({ experiences }: { experiences: Experience[] }) {
   const [tab, setTab] = useState("all");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [expanded, setExpanded] = useState(false);
-  const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selected, setSelected] = useState<Experience | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
 
   const closeFilters = useCallback(() => setFilterOpen(false), []);
 
   const list = applyFilters(experiences, filters);
-  const of = (key: string) => list.filter((exp) => exp.category === key);
-
-  const visibleCategories =
-    tab !== "all" ? CATEGORIES.filter((c) => c.key === tab) : expanded ? CATEGORIES : [];
-  // An empty category disappears, except the opened one: it keeps its title and
-  // shows the empty state instead of vanishing under the visitor.
-  const sections = visibleCategories
-    .map((c) => ({ ...c, items: of(c.key), opened: openCategory === c.key }))
-    .filter((s) => s.items.length > 0 || s.opened);
-  const mixed = tab === "all" && !expanded ? list.slice(0, MIXED_ROW_SIZE) : [];
-  const empty = sections.length === 0 && mixed.length === 0;
-
-  const count = openCategory ? of(openCategory).length : tab === "all" ? list.length : of(tab).length;
+  const items = tab === "all" ? list : list.filter((exp) => exp.category === tab);
   const filtered = filters.people !== "all" || filters.place !== "all";
-  const reset = () => setFilters(NO_FILTERS);
-  // Remounts the rows when the filters change, so they start from the first card.
-  const rowKey = `${filters.people}|${filters.place}`;
-
-  const toggle = () => {
-    if (expanded) {
-      const section = rootRef.current?.closest("section");
-      if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ block: "start" });
-    }
-    setExpanded(!expanded);
-    setOpenCategory(null);
-  };
 
   const tabs = [{ key: "all", label: "Todas" }, ...CATEGORIES];
 
   return (
-    <div ref={rootRef}>
+    <div>
       <div className="flex items-center gap-1.5 pl-5 pr-3.5 lg:px-6">
         <div className="flex min-w-0 flex-1 gap-[18px] overflow-x-auto no-scrollbar lg:gap-7">
           {tabs.map((t) => {
@@ -314,14 +280,12 @@ export default function ExperiencesGrid({ experiences }: { experiences: Experien
                 key={t.key}
                 type="button"
                 aria-pressed={on}
-                onClick={() => {
-                  setTab(t.key);
-                  setOpenCategory(null);
-                }}
-                className={`relative min-h-[44px] shrink-0 text-sm cursor-pointer ${
-                  on ? "font-bold text-[#18140F]" : "font-medium text-[#6B6358]"
+                onClick={() => setTab(t.key)}
+                className={`relative flex min-h-[44px] shrink-0 items-center gap-1.5 text-sm cursor-pointer ${
+                  on ? "font-bold text-[#18140F]" : "font-medium text-[#5E574D]"
                 }`}
               >
+                {t.key !== "all" && <span aria-hidden="true" className={`h-[9px] w-[9px] shrink-0 rounded-full ${line}`} />}
                 {t.label}
                 {on && <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-[3px] ${line}`} />}
               </button>
@@ -339,64 +303,17 @@ export default function ExperiencesGrid({ experiences }: { experiences: Experien
         </button>
       </div>
 
-      {empty && <EmptyState onReset={reset} />}
-
-      {mixed.length > 0 && (
+      {items.length === 0 ? (
+        <EmptyState onReset={() => setFilters(NO_FILTERS)} />
+      ) : (
         <div className="mt-2">
-          <ExperienceRow key={rowKey} items={mixed} onOpen={setSelected} />
-        </div>
-      )}
-
-      {sections.map((s) => (
-        <div key={s.key}>
-          <div className="flex min-h-[44px] items-center gap-2.5 pt-2 pl-5 pr-4 lg:px-6">
-            <span aria-hidden="true" className={`h-[22px] w-1.5 shrink-0 rounded ${(CATEGORY_COLORS[s.key] ?? DEFAULT_CATEGORY_COLOR).dot}`} />
-            <h3 className="min-w-0 flex-1 text-[17px] font-bold text-[#18140F]">
-              {s.label}
-              {s.opened && ` · ${s.items.length}`}
-            </h3>
-            {s.opened ? (
-              <button type="button" onClick={() => setOpenCategory(null)} className="min-h-[44px] shrink-0 pl-2.5 pr-1 text-[13px] font-bold text-[#3D3730] cursor-pointer">
-                Cerrar
-              </button>
-            ) : (
-              <button type="button" onClick={() => setOpenCategory(s.key)} className="flex min-h-[44px] shrink-0 items-center gap-0.5 pl-2.5 pr-1 text-[13px] font-bold text-[#3D3730] cursor-pointer">
-                Ver todas {s.items.length}
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          {s.items.length === 0 ? (
-            <EmptyState onReset={reset} />
-          ) : (
-            <>
-              <ExperienceRow key={`${rowKey}|${s.opened}`} items={s.items} opened={s.opened} onOpen={setSelected} />
-              {s.opened && (
-                <p className="px-5 pb-2.5 text-[12.5px] text-[#6B6358] lg:px-6">
-                  Desliza para ver {s.items.length === 1 ? "la experiencia" : `las ${s.items.length} experiencias`} →
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      ))}
-
-      {tab === "all" && list.length > 0 && (
-        <div className="flex justify-center px-5 pt-1.5">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-expanded={expanded}
-            className="min-h-[44px] rounded-full bg-white px-5 text-[13.5px] font-bold text-[#18140F] shadow-[0_4px_14px_rgba(24,20,15,0.08)] cursor-pointer"
-          >
-            {expanded ? "Ver menos" : "Ver más experiencias"}
-          </button>
+          {/* The key sends the row back to its first card when the tab or the filters change. */}
+          <ExperienceRow key={`${tab}|${filters.people}|${filters.place}`} items={items} onOpen={setSelected} />
         </div>
       )}
 
       {filterOpen && (
-        <FilterSheet filters={filters} count={count} onChange={setFilters} onClose={closeFilters} />
+        <FilterSheet filters={filters} count={items.length} onChange={setFilters} onClose={closeFilters} />
       )}
 
       <ExperienceModal experience={selected} onClose={() => setSelected(null)} cta={MODAL_CTA} />
