@@ -1,16 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { generateActivationCode } from "@/features/activation/generateActivationCode"
-import { normalizeCode } from "@/utils/normalizeCode"
+import { ensureDigitalGifts } from "@/features/checkout/digitalGifts"
 import { sendBuyerEmail } from "@/services/buyerEmail"
 import { sendExactDayAlertEmail, sendSameDayAlertEmail } from "@/services/email"
 import { completeVenta } from "@/features/checkout/completeVenta"
 import { EXACT_DAY_SPEED, exactDayMissed } from "@/features/checkout/exactDay"
 import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunToday, isFreeRunVenta } from "@/features/checkout/freeDelivery"
 import { SAME_DAY_SPEED, sameDayOutcome } from "@/features/checkout/sameDay"
-
-const ACTIVATION_VALIDITY_DAYS = 180 // 6 meses desde la compra (docs/01_product.md)
-const MAX_CODE_ATTEMPTS = 5
-const UNIQUE_VIOLATION = "23505"
 
 // activationCode est null pour une box physique : aucun code n'est créé à la
 // vente, c'est l'équipe qui rattache un code du stock (celui du sticker de la
@@ -95,9 +90,10 @@ export async function finalizeVentaPayment(
       .from("activation_codes")
       .select("code")
       .eq("venta_id", ventaId)
-      .maybeSingle()
+      .order("code")
+      .limit(1)
 
-    return { ok: true, activationCode: existing?.code ?? null }
+    return { ok: true, activationCode: existing?.[0]?.code ?? null }
   }
 
   const venta = updatedRows![0]
@@ -213,33 +209,18 @@ export async function finalizeVentaPayment(
     return { ok: true, activationCode: null }
   }
 
-  const expiresAt = new Date(
-    Date.now() + ACTIVATION_VALIDITY_DAYS * 24 * 60 * 60 * 1000
-  ).toISOString()
+  // Un código y un link de regalo por box (ver digitalGifts.ts).
+  const gifts = await ensureDigitalGifts(supabase, ventaId)
+  if (!gifts.ok) return { ok: false, error: "SERVER_ERROR" }
 
-  for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
-    const code = generateActivationCode()
+  await completeVenta(supabase, ventaId)
 
-    const { error: codeError } = await supabase
-      .from("activation_codes")
-      .insert({
-        venta_id: ventaId,
-        code,
-        code_normalized: normalizeCode(code),
-        expires_at: expiresAt,
-      })
+  const { data: codes } = await supabase
+    .from("activation_codes")
+    .select("code")
+    .eq("venta_id", ventaId)
+    .order("code")
+    .limit(1)
 
-    if (!codeError) {
-      await completeVenta(supabase, ventaId)
-      return { ok: true, activationCode: code }
-    }
-
-    if (codeError.code !== UNIQUE_VIOLATION) {
-      console.error("ACTIVATION CODE INSERT ERROR:", codeError)
-      return { ok: false, error: "SERVER_ERROR" }
-    }
-  }
-
-  console.error("ACTIVATION CODE GENERATION EXHAUSTED ATTEMPTS")
-  return { ok: false, error: "SERVER_ERROR" }
+  return { ok: true, activationCode: codes?.[0]?.code ?? null }
 }

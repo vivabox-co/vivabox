@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { send } = vi.hoisted(() => ({ send: vi.fn() }))
+const { send, ensure } = vi.hoisted(() => ({ send: vi.fn(), ensure: vi.fn() }))
+
+vi.mock("@/features/checkout/digitalGifts", () => ({ ensureDigitalGifts: ensure }))
 
 vi.mock("@/services/email", async (orig) => ({
   ...(await orig<typeof import("@/services/email")>()),
@@ -191,5 +193,35 @@ describe("sendBuyerEmail — never breaks the caller", () => {
   it("returns false (does not throw) when sending throws", async () => {
     send.mockRejectedValue(new Error("network"))
     await expect(sendBuyerEmail(venta(), base.id as string, "paid")).resolves.toBe(false)
+  })
+})
+
+describe("sendBuyerEmail — Vivabox digital", () => {
+  const digital = () => venta({ delivery_type: "digital" })
+  const links = [
+    { url: "https://app.vivabox.com.co/r/aaaa2222", para: "Camila" },
+    { url: "https://app.vivabox.com.co/r/bbbb3333", para: "Luis" },
+  ]
+
+  it("puts every gift link in the 'paid' email", async () => {
+    ensure.mockResolvedValue({ ok: true, digital: true, paid: true, quantity: 2, links })
+    expect(await sendBuyerEmail(digital(), base.id as string, "paid")).toBe(true)
+    const mail = JSON.stringify(send.mock.calls[0][0])
+    for (const link of links) expect(mail).toContain(link.url)
+  })
+
+  it.each([
+    ["the links could not be created", { ok: false, error: "SERVER_ERROR" }],
+    ["there are no links", { ok: true, digital: true, paid: true, quantity: 2, links: [] }],
+  ])("does not send when %s", async (_, result) => {
+    ensure.mockResolvedValue(result)
+    expect(await sendBuyerEmail(digital(), base.id as string, "paid")).toBe(false)
+    expect(send.mock.calls.some(([mail]) => mail.to === "ana@example.com")).toBe(false)
+  })
+
+  it("creates no links for a transfer still under review", async () => {
+    const db = venta({ delivery_type: "digital", status: "reserved", payment_method: "transfer" })
+    await sendBuyerEmail(db, base.id as string, "verifying")
+    expect(ensure).not.toHaveBeenCalled()
   })
 })

@@ -32,15 +32,19 @@ type Props = {
   onBackToCommon?: () => void
   // Page spéciale (/mensajes) : pas de message commun, texte d'intro propre.
   standalone?: boolean
+  // Venta digital: se habla de regalos, no de cajas ni tarjetas.
+  digital?: boolean
 }
 
-export default function PerBoxMessageForm({ cajas, common, showErrors, onChange, onBackToCommon, standalone = false }: Props) {
+export default function PerBoxMessageForm({ cajas, common, showErrors, onChange, onBackToCommon, standalone = false, digital = false }: Props) {
   return (
     <div className="space-y-4">
       <div className="vb-card p-5 space-y-2">
         <p className="font-semibold text-ink">Dale tu toque personal</p>
         <p className="text-sm text-[#6B6B6B]">
-          {standalone
+          {digital
+            ? `Cada regalo lleva su propio mensaje. Ya pusimos el tuyo en los ${cajas.length}: cambia solo los que quieras. Este es el único momento para escribirlos.`
+            : standalone
             ? `Cada caja lleva su propia tarjeta: escribe para quién es y qué quieres decirle. Tienes ${cajas.length} cajas. Este es el único momento para escribirlos.`
             : `Cada caja lleva su propia tarjeta. Ya pusimos tu mensaje en las ${cajas.length}: cambia solo las que quieras. Este es el único momento para escribirlos.`}
         </p>
@@ -67,7 +71,7 @@ export default function PerBoxMessageForm({ cajas, common, showErrors, onChange,
           <div key={i} className="vb-card p-5 space-y-3">
             <div className="flex items-center gap-2.5">
               <span className="shrink-0 w-8 h-8 rounded-full bg-ink text-white text-[13px] font-bold flex items-center justify-center">{n}</span>
-              <p className="font-semibold text-ink">Caja {n}</p>
+              <p className="font-semibold text-ink">{digital ? "Regalo" : "Caja"} {n}</p>
               {!standalone && (
                 <span
                   className={`ml-auto px-2.5 py-1 rounded-full text-xs font-semibold ${
@@ -94,7 +98,7 @@ export default function PerBoxMessageForm({ cajas, common, showErrors, onChange,
               {missingPara && (
                 <p id={`para-${n}-error`} className="text-xs text-accent-red flex items-center gap-1">
                   <AlertCircle size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-                  Escribe para quién es esta caja.
+                  {digital ? "Escribe para quién es este regalo." : "Escribe para quién es esta caja."}
                 </p>
               )}
             </div>
@@ -117,7 +121,7 @@ export default function PerBoxMessageForm({ cajas, common, showErrors, onChange,
                       Te sobran {overflow} {overflow === 1 ? "carácter" : "caracteres"}.
                     </span>
                   ) : !value.mensaje.trim() ? (
-                    "Sin mensaje, esta caja va sin tarjeta."
+                    digital ? "Sin mensaje." : "Sin mensaje, esta caja va sin tarjeta."
                   ) : custom && !standalone ? (
                     <button
                       type="button"

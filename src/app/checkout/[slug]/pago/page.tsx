@@ -337,10 +337,17 @@ function PagoPageContent() {
               <span>${formatPrice(subtotal)}</span>
             </div>
 
-            <div className="flex justify-between text-sm text-[#6B6B6B]">
-              <span>Envío ({getDeliveryLabel()})</span>
-              <span>{delivery === 0 ? "Gratis" : `+$${formatPrice(delivery)}`}</span>
-            </div>
+            {deliveryMethod === "digital" ? (
+              <div className="flex justify-between text-sm text-[#6B6B6B]">
+                <span>Formato</span>
+                <span>Digital</span>
+              </div>
+            ) : (
+              <div className="flex justify-between text-sm text-[#6B6B6B]">
+                <span>Envío ({getDeliveryLabel()})</span>
+                <span>{delivery === 0 ? "Gratis" : `+$${formatPrice(delivery)}`}</span>
+              </div>
+            )}
 
             <div className="pt-3 vb-divider-top flex justify-between font-semibold text-lg text-ink">
               <span>Total</span>
