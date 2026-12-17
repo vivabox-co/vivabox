@@ -334,7 +334,7 @@ No additional "Cómo funciona" explanation should be necessary.
 
 ## Status
 
-✅ **Validated direction; structure "V3A" validated 16 Dec 2026 (see §13)**
+✅ **Validated direction; horizontal structure validated 17 Dec 2026 (see §13)**
 
 ## Psychological Mission
 
@@ -377,35 +377,34 @@ the displayed experiences are examples.
 
 # 13. Section Structure
 
-Validated by Gautier on 16 Dec 2026 (mockup "V3A"). Replaces the single
-curated carousel.
+Validated by Gautier on 17 Dec 2026 (mockup "A", revising the V3A of 16
+Dec). Rule: **the section stays horizontal**. One row, swiped sideways,
+nothing unfolds downwards.
 
 -   Text tabs: Todas / Aventura / Bienestar / Gastronomía / Cultura /
-    Estancias, the active one underlined in its category colour.
+    Estancias. Each category has a dot in its colour, even when not
+    selected. The active tab is dark, bold, underlined in its colour.
 -   Round filter icon at the right of the tabs, opening "Filtrar":
     Personas (Todas, 1, 2; a "1-2" experience appears in both) and Lugar
     (Donde sea, En Bogotá, Fuera de la ciudad). Orange dot when a filter
     is active.
--   Closed, on "Todas": one horizontal row of 10 cards, categories
-    mixed, then **Ver más experiencias**.
--   Expanded: one horizontal row per category with all its examples,
-    title with a colour bar and **Ver todas N**. **Ver menos** closes.
--   **Ver todas N** enlarges that category's row in place (larger
-    cards, "3 / 16" counter, **Cerrar**). No new page, no bottom sheet.
+-   Under the tabs, a single horizontal row. "Todas": every example,
+    categories mixed. A category tab: all its examples, same card size.
+-   No "Ver más experiencias", no "Ver todas N", no per-category rows.
 -   No match: "Por ahora no tenemos ejemplos con esa combinación." with
-    **Quitar filtros**. An opened category never disappears silently.
+    **Quitar filtros**.
 
 ------------------------------------------------------------------------
 
 # 14. Experience Card Information
 
-1.  Experience photograph
+1.  Experience photograph, with a bar in the category colour on its left
+    edge and the category name in a label of that colour
 2.  Experience name
 3.  Location (pin + city)
 4.  Number of people (Users icon + 1, 2 or 1-2)
 
-No category pill, no "2 personas" badge, no duration on the card: the
-tabs and row titles carry the category.
+No "2 personas" badge, no duration on the card.
 
 ------------------------------------------------------------------------
 
@@ -478,10 +477,10 @@ V3A redesign (16 Dec 2026).
 
 # 18. Browsing Without Leaving the Section
 
-The visitor can browse all the examples inside the section ("Ver más
-experiencias", "Ver todas N"; validated 16 Dec 2026). Do not add a CTA to
-a separate catalogue page such as "Explorar experiencias": the examples
-stay proof of variety, and nobody books a specific one here.
+The visitor browses all the examples by swiping the row and switching
+tabs. Do not add a CTA to unfold the section or to a separate catalogue
+page such as "Explorar experiencias": the examples stay proof of variety,
+and nobody books a specific one here.
 
 The section succeeds when the buyer concludes:
 
