@@ -445,6 +445,7 @@ export default function CheckoutStep({ box }: Props) {
           autoFocus
         />
         <button
+          type="button"
           onClick={handleApplyPromo}
           disabled={promoChecking || !promoInput.trim()}
           className="vb-btn-soft px-4 text-sm"
@@ -456,6 +457,7 @@ export default function CheckoutStep({ box }: Props) {
     </div>
   ) : (
     <button
+      type="button"
       onClick={() => setPromoOpen(true)}
       className="text-xs text-[#6B6B6B] underline block"
     >
@@ -483,6 +485,18 @@ export default function CheckoutStep({ box }: Props) {
 
   return (
     <section className="pt-2 pb-28 lg:pb-12">
+      {/* Un <form> de verdad : sin él, el navegador no guarda ni sugiere bien
+          el email. Enter en un campo no envía : solo "Ir a pagar". */}
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          handleGoToPayment()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault()
+        }}
+      >
       <div className="checkout-container">
         <div className="max-w-[1050px] mx-auto">
 
@@ -557,7 +571,7 @@ export default function CheckoutStep({ box }: Props) {
                 <Field
                   label="Tu nombre"
                   placeholder="Nombre completo"
-                  autoComplete="name"
+                  name="name" autoComplete="name"
                   value={buyerName}
                   onChange={(e) => setBuyerField({ name: e.target.value })}
                 />
@@ -565,7 +579,7 @@ export default function CheckoutStep({ box }: Props) {
                   label="Tu email"
                   type="email"
                   placeholder="tu@email.com"
-                  autoComplete="email"
+                  name="email" autoComplete="email"
                   value={buyerEmail}
                   onChange={(e) => setBuyerField({ email: e.target.value })}
                 />
@@ -616,7 +630,7 @@ export default function CheckoutStep({ box }: Props) {
                       <Field
                         label="Nombre completo"
                         placeholder="Tu nombre"
-                        autoComplete="name"
+                        name="name" autoComplete="name"
                         value={buyerName}
                         onChange={(e) => setBuyerField({ name: e.target.value })}
                       />
@@ -625,7 +639,7 @@ export default function CheckoutStep({ box }: Props) {
                           label="WhatsApp"
                           type="tel"
                           placeholder="300 123 4567"
-                          autoComplete="tel"
+                          name="tel" autoComplete="tel"
                           value={buyerPhone}
                           onChange={(e) => setBuyerField({ phone: e.target.value })}
                         />
@@ -633,7 +647,7 @@ export default function CheckoutStep({ box }: Props) {
                           label="Email"
                           type="email"
                           placeholder="tu@email.com"
-                          autoComplete="email"
+                          name="email" autoComplete="email"
                           value={buyerEmail}
                           onChange={(e) => setBuyerField({ email: e.target.value })}
                         />
@@ -650,6 +664,7 @@ export default function CheckoutStep({ box }: Props) {
                         <Field
                           label="Su nombre"
                           placeholder="Nombre"
+                          autoComplete="off"
                           value={recipientName}
                           onChange={(e) => setRecipientField({ name: e.target.value })}
                         />
@@ -657,6 +672,7 @@ export default function CheckoutStep({ box }: Props) {
                           label="Su WhatsApp"
                           type="tel"
                           placeholder="300 123 4567"
+                          autoComplete="off"
                           value={recipientPhone}
                           onChange={(e) => setRecipientField({ phone: e.target.value })}
                         />
@@ -671,7 +687,7 @@ export default function CheckoutStep({ box }: Props) {
                         <Field
                           label="Tu nombre"
                           placeholder="Nombre completo"
-                          autoComplete="name"
+                          name="name" autoComplete="name"
                           value={buyerName}
                           onChange={(e) => setBuyerField({ name: e.target.value })}
                         />
@@ -679,7 +695,7 @@ export default function CheckoutStep({ box }: Props) {
                           label="Tu email"
                           type="email"
                           placeholder="tu@email.com"
-                          autoComplete="email"
+                          name="email" autoComplete="email"
                           value={buyerEmail}
                           onChange={(e) => setBuyerField({ email: e.target.value })}
                         />
@@ -845,7 +861,7 @@ export default function CheckoutStep({ box }: Props) {
 
               <div className="hidden lg:block pt-1">
                 <button
-                  onClick={handleGoToPayment}
+                  type="submit"
                   disabled={loading}
                   className="vb-btn-primary h-12 w-full disabled:opacity-60"
                 >
@@ -879,7 +895,7 @@ export default function CheckoutStep({ box }: Props) {
             <p className="font-semibold text-ink leading-tight truncate">${formatPrice(displayTotal)}</p>
           </div>
           <button
-            onClick={handleGoToPayment}
+            type="submit"
             disabled={loading}
             className="vb-btn-primary h-12 px-8 shrink-0 disabled:opacity-60"
           >
@@ -888,7 +904,7 @@ export default function CheckoutStep({ box }: Props) {
         </div>
         {missingMessage}
       </div>
-
+      </form>
     </section>
   )
 }
