@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation"
 import { MAX_ONLINE_QUANTITY, clampQuantity, hasLogo, subtotalFor, unitPriceFor } from "@/data/volumePricing"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import BoxFacesCarousel, { BOX_FACES } from "@/components/BoxFacesCarousel"
+import FormatoSwitch from "@/components/FormatoSwitch"
+import RegaloPhone from "@/components/RegaloPhone"
 
 type BoxHeroProps = {
   name: string
@@ -42,7 +44,9 @@ export default function BoxHero({
 
   const quantity = useCheckoutStore((s) => s.quantity)
   const setQuantity = useCheckoutStore((s) => s.setQuantity)
-  const logo = useCheckoutStore((s) => hasLogo(s.quantity, s.withLogo))
+  const digital = useCheckoutStore((s) => s.deliveryMethod === "digital")
+  // El logo va impreso en la caja: en digital no aplica.
+  const logo = useCheckoutStore((s) => s.deliveryMethod !== "digital" && hasLogo(s.quantity, s.withLogo))
   const setBox = useCheckoutStore((s) => s.setBox)
 
   useEffect(() => {
@@ -123,25 +127,31 @@ export default function BoxHero({
           {/* BOX + CHECKLIST — all six faces + caption + Fotos / 3D switch under the image. */}
           <div className="flex items-start gap-0 sm:gap-2 mb-8">
 
-            <div className="shrink-0 w-[190px] sm:w-[280px] md:w-[340px] -ml-6 sm:ml-0">
-              <BoxFacesCarousel
-                faces={BOX_FACES}
-                sizes="(min-width: 768px) 340px, (min-width: 640px) 280px, 190px"
-                theme="dark"
-                compact
-                enable3D
-              />
-            </div>
+            {digital ? (
+              <div className="shrink-0 w-[164px] sm:w-[280px] md:w-[340px] -ml-3 sm:ml-0 h-[244px] sm:h-[320px] md:h-[340px] flex items-center justify-center">
+                <RegaloPhone className="sm:scale-[1.25] md:scale-[1.4]" />
+              </div>
+            ) : (
+              <div className="shrink-0 w-[190px] sm:w-[280px] md:w-[340px] -ml-6 sm:ml-0">
+                <BoxFacesCarousel
+                  faces={BOX_FACES}
+                  sizes="(min-width: 768px) 340px, (min-width: 640px) 280px, 190px"
+                  theme="dark"
+                  compact
+                  enable3D
+                />
+              </div>
+            )}
 
-            {/* Same height as the (square) box image, so the checklist is centered on the photo, not on caption + dots + switch below it. */}
-            <div className="min-w-0 flex-1 flex flex-col justify-center h-[190px] sm:h-[280px] md:h-[340px] text-[13px] sm:text-[15px] text-white/80">
+            {/* Same height as the image (box or phone), so the checklist is centered on it, not on caption + dots + switch below it. */}
+            <div className={`min-w-0 flex-1 flex flex-col justify-center md:h-[340px] text-[13px] sm:text-[15px] text-white/80 ${digital ? "h-[244px] sm:h-[320px]" : "h-[190px] sm:h-[280px]"}`}>
               <div className="flex items-center gap-2 py-2 border-b border-white/10 whitespace-nowrap">
                 <span className="flex items-center justify-center w-5 h-5 rounded-md border-2 border-primary/80 shrink-0">
                   <Check size={11} strokeWidth={3} className="text-primary" />
                 </span>
                 +{experiences} experiencias
               </div>
-              <div className="flex items-center gap-2 py-2 border-b border-white/10 whitespace-nowrap">
+              <div className={`flex items-center gap-2 py-2 border-b border-white/10 ${digital ? "" : "whitespace-nowrap"}`}>
                 <span className="flex items-center justify-center w-5 h-5 rounded-md border-2 border-accent-red/80 shrink-0">
                   <Check size={11} strokeWidth={3} className="text-accent-red" />
                 </span>
@@ -153,17 +163,21 @@ export default function BoxHero({
                 </span>
                 6 meses para usarla
               </div>
-              <div className="flex items-center gap-2 py-2 whitespace-nowrap">
+              <div className={`flex items-center gap-2 py-2 ${digital ? "" : "whitespace-nowrap"}`}>
                 <span className="flex items-center justify-center w-5 h-5 rounded-md border-2 border-accent-blue/80 shrink-0">
                   <Check size={11} strokeWidth={3} className="text-accent-blue" />
                 </span>
-                Caja física incluida
+                {digital ? "Link listo para WhatsApp" : "Caja física incluida"}
               </div>
             </div>
 
           </div>
 
           {/* GIFT CONFIGURATION */}
+          <div className="mb-4 max-w-[440px]">
+            <FormatoSwitch dark />
+          </div>
+
           <p className="text-[13px] font-medium text-white/70 mb-2">
             ¿Cuántas Vivabox quieres regalar?
           </p>

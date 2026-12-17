@@ -12,6 +12,8 @@ import { whatsappLink } from "@/utils/whatsappLink"
 import PersonalMessageForm from "../components/PersonalMessageForm"
 import PerBoxMessageForm, { resolveCaja, type CajaDraft } from "../components/PerBoxMessageForm"
 import MessageCardPreview from "../components/MessageCardPreview"
+import GiftLinks from "../components/GiftLinks"
+import type { GiftLink } from "@/features/checkout/digitalGifts"
 
 type OrderSnapshot = {
   isGift: boolean
@@ -76,6 +78,29 @@ function SuccessPageContent() {
 
   const [loading, setLoading] = useState(false)
   const isSubmittingRef = useRef(false)
+
+  // Venta digital: el formato y los links de regalo vienen del servidor (la
+  // página también se abre en frío desde el correo). Los links solo llegan
+  // con el pago confirmado, y se vuelven a pedir al guardar el mensaje para
+  // traer el nombre de quien recibe.
+  const [gifts, setGifts] = useState<{ digital: boolean; links: GiftLink[] } | null>(null)
+  const [para, setPara] = useState("")
+
+  useEffect(() => {
+    if (!hasHydrated || !ventaId) return
+    let cancelled = false
+
+    fetch(`/api/checkout/regalos?ventaId=${encodeURIComponent(ventaId)}`)
+      .then(res => res.json())
+      .then(data => {
+        if (!cancelled && data.ok && Array.isArray(data.links)) setGifts({ digital: data.digital === true, links: data.links })
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+    }
+  }, [hasHydrated, ventaId, payment, phase])
 
   // Snapshot of the order, taken once after hydration and always before the
   // store is reset (that happens only once the payment is confirmed).
@@ -186,6 +211,8 @@ function SuccessPageContent() {
     setCajas(prev => prev.map((caja, i) => (i === index ? { ...caja, ...patch } : caja)))
   }
 
+  const digital = gifts?.digital ?? (order ? !order.isPhysical : false)
+
   // The message can only be written now, once: saving or skipping both lock it.
   async function handleMessage(withMessage: boolean) {
     if (isSubmittingRef.current || !ventaId) return
@@ -219,7 +246,12 @@ function SuccessPageContent() {
               de: card.mensaje ? signatureText(card.firma, card.corazon) : "",
             })),
           }
-        : { ventaId, mensaje: text, de: text ? signatureText(firma, corazon) : "" }
+        : {
+            ventaId,
+            mensaje: text,
+            de: text ? signatureText(firma, corazon) : "",
+            ...(digital && withMessage && para.trim() && { para: para.trim() }),
+          }
 
       const res = await fetch("/api/checkout/message", {
         method: "POST",
@@ -249,7 +281,7 @@ function SuccessPageContent() {
     }
   }
 
-  const isGift = order?.isGift ?? false
+  const isGift = digital || (order?.isGift ?? false)
   const writing = phase === "writing" && !!ventaId
   const showCard = writing || savedCards !== null
   const reference = ventaId ? paymentReference(ventaId) : ""
@@ -397,7 +429,7 @@ function SuccessPageContent() {
                 </div>
                 <div className="flex items-center gap-2 text-sm text-ink/80">
                   <Sparkles size={16} strokeWidth={2} className="text-primary shrink-0" />
-                  Estamos preparando tu Vivabox
+                  {digital ? "Ya la puedes enviar por WhatsApp" : "Estamos preparando tu Vivabox"}
                 </div>
               </>
             ) : (
@@ -412,7 +444,7 @@ function SuccessPageContent() {
                 </div>
               </>
             )}
-            {payment === "paid" && order?.isPhysical && (
+            {payment === "paid" && order?.isPhysical && !digital && (
               <div className="flex items-center gap-2 text-sm text-ink/80">
                 <Truck size={16} strokeWidth={2} className="text-primary shrink-0" />
                 Te avisaremos con las novedades del envío
@@ -420,7 +452,7 @@ function SuccessPageContent() {
             )}
           </div>
 
-          {order && order.destinationName ? (
+          {order && order.destinationName && !digital ? (
             <div className="vb-card p-5 space-y-1.5">
               <p className="font-semibold text-sm text-ink">Se envía a</p>
               <p className="text-sm text-[#6B6B6B]">
@@ -438,6 +470,18 @@ function SuccessPageContent() {
           <div className="space-y-6">
             {writing && (
               <>
+                {digital && !perBox && quantity === 1 && (
+                  <label className="vb-card p-5 flex flex-col gap-2 text-sm font-semibold text-ink">
+                    ¿Para quién es?
+                    <input
+                      className="vb-input font-normal"
+                      placeholder="Su nombre"
+                      maxLength={60}
+                      value={para}
+                      onChange={(e) => setPara(e.target.value)}
+                    />
+                  </label>
+                )}
                 {perBox ? (
                   <PerBoxMessageForm
                     cajas={cajas}
@@ -445,6 +489,7 @@ function SuccessPageContent() {
                     showErrors={showErrors}
                     onChange={updateCaja}
                     onBackToCommon={() => setPerBox(false)}
+                    digital={digital}
                   />
                 ) : (
                   <PersonalMessageForm
@@ -456,10 +501,15 @@ function SuccessPageContent() {
                     onCorazonChange={setCorazon}
                     quantity={quantity}
                     onPersonalize={personalize}
+                    digital={digital}
                   />
                 )}
                 <div className="hidden lg:block">{messageActions}</div>
               </>
+            )}
+
+            {payment === "paid" && gifts && gifts.links.length > 0 && (
+              <GiftLinks links={gifts.links} writing={writing} />
             )}
 
             {(phase === "saved" || phase === "already") && (
@@ -471,7 +521,9 @@ function SuccessPageContent() {
                   <p className="font-semibold text-ink">{savedPerBox ? "Tus mensajes" : "Tu mensaje personal"}</p>
                 </div>
                 <p className="text-sm text-[#6B6B6B]">
-                  {phase === "already"
+                  {digital
+                    ? "Quedó guardado. Lo verán al abrir su regalo."
+                    : phase === "already"
                     ? "Tu mensaje ya estaba guardado. Lo imprimiremos en la tarjeta que va dentro de la caja."
                     : savedPerBox
                       ? "Quedaron guardados. Los imprimiremos en las tarjetas y marcaremos cada caja con su nombre."
@@ -483,9 +535,9 @@ function SuccessPageContent() {
                   <ol className="divide-y divide-black/[0.06] pt-1">
                     {savedCards.map((card, i) => (
                       <li key={i} className="py-2.5 space-y-0.5">
-                        <p className="text-sm font-semibold text-ink">Caja {i + 1} · Para {card.para}</p>
+                        <p className="text-sm font-semibold text-ink">{digital ? "Regalo" : "Caja"} {i + 1} · Para {card.para}</p>
                         <p className="text-sm text-[#6B6B6B] line-clamp-2">
-                          {card.mensaje ? card.mensaje : "Sin mensaje: esta caja va sin tarjeta."}
+                          {card.mensaje ? card.mensaje : digital ? "Sin mensaje." : "Sin mensaje: esta caja va sin tarjeta."}
                         </p>
                       </li>
                     ))}
@@ -508,7 +560,7 @@ function SuccessPageContent() {
             )}
           </div>
 
-          {showCard && (
+          {showCard && !digital && (
             <div className="space-y-3 self-start">
               {previewChoices.length > 1 && (
                 <div className="space-y-2">

@@ -399,3 +399,30 @@ describe("success page — Bre-B payment under review", () => {
     expect(await screen.findByText("Verificando tu pago")).toBeTruthy()
   })
 })
+
+describe("success page — Vivabox digital", () => {
+  const regalos = `/api/checkout/regalos?ventaId=${VENTA}`
+  const links = [{ url: "https://app.vivabox.com.co/r/aaaa2222", para: "Camila" }]
+
+  it("shows the gift link, ready to send by WhatsApp, once paid", async () => {
+    answers({ [regalos]: { ok: true, digital: true, links } })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    const share = await screen.findByRole("link", { name: /Enviar por WhatsApp/ })
+    expect(decodeURIComponent(share.getAttribute("href")!)).toContain(links[0].url)
+    expect(screen.getByText("Vivabox para Camila")).toBeTruthy()
+  })
+
+  it("shows no link while a transfer is still under review", async () => {
+    search.value = `ventaId=${VENTA}&pending=1&slug=vivabox`
+    answers({
+      [regalos]: { ok: true, digital: true, links },
+      "/api/checkout/manual-payment": { ok: true, status: "pending" },
+    })
+    storeAfterPayment({ deliveryMethod: "digital" })
+    render(<SuccessPage />)
+    await screen.findByText("Verificando tu pago")
+    await waitFor(() => expect(callsTo(regalos)).toBeGreaterThan(0))
+    expect(screen.queryByRole("link", { name: /Enviar por WhatsApp/ })).toBeNull()
+  })
+})

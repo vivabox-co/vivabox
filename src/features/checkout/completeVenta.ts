@@ -44,11 +44,12 @@ export async function completeVenta(
 
   // Pas de code à ce stade pour une box physique (voir finalizeVentaPayment) :
   // l'email le signale ("por asignar"). Best-effort, ne bloque jamais.
-  const { data: activationCodeRow } = await supabase
+  const { data: activationCodeRows } = await supabase
     .from("activation_codes")
     .select("code")
     .eq("venta_id", ventaId)
-    .maybeSingle()
+    .order("code")
+    .limit(1)
 
   await sendOrderReadyEmail({
     ventaId: venta.id,
@@ -57,7 +58,7 @@ export async function completeVenta(
     buyerName: venta.buyer_name,
     buyerEmail: venta.buyer_email,
     deliveryType: venta.delivery_type,
-    activationCode: activationCodeRow?.code ?? null,
+    activationCode: activationCodeRows?.[0]?.code ?? null,
     recipientName: venta.recipient_name,
     recipientContact: venta.recipient_contact,
     address: venta.delivery_direccion,

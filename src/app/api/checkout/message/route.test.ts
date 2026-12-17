@@ -74,6 +74,12 @@ describe("/api/checkout/message", () => {
     expect(db.last("ventas", "update")!.payload).toEqual({ message_mensaje: "", message_de: "" })
   })
 
+  it("saves who the gift is for when the buyer says so", async () => {
+    const db = setup()
+    await save({ ventaId: "v1", mensaje: "hola", de: "Ana", para: "  Camila  " })
+    expect(db.last("ventas", "update")!.payload).toEqual({ message_mensaje: "hola", message_de: "Ana", message_para: "Camila" })
+  })
+
   describe("when nothing was updated", () => {
     const none = { "ventas.update": () => ({ data: [] }) }
 

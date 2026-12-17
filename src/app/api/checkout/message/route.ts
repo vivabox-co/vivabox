@@ -57,7 +57,7 @@ function clean(value: unknown, max: number): string {
 //   un texte lisible de toutes les boîtes dans message_mensaje.
 export async function POST(req: Request) {
   try {
-    const { ventaId, mensaje, de, cajas } = await req.json()
+    const { ventaId, mensaje, de, cajas, para } = await req.json()
 
     if (!ventaId || typeof ventaId !== "string") {
       return NextResponse.json({ ok: false, error: "MISSING_VENTA_ID" })
@@ -95,7 +95,8 @@ export async function POST(req: Request) {
       payload = { message_mensaje: cajasSummaryText(list), message_de: "", message_cajas: list }
     } else {
       const text = clean(mensaje, MESSAGE_MAX_LENGTH)
-      payload = { message_mensaje: text, message_de: text ? clean(de, SIGNATURE_MAX_LENGTH + 2) : "" }
+      const name = clean(para, 60)
+      payload = { message_mensaje: text, message_de: text ? clean(de, SIGNATURE_MAX_LENGTH + 2) : "", ...(name && { message_para: name }) }
     }
 
     const { data: updated, error } = await supabase

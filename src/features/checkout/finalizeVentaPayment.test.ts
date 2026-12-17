@@ -5,7 +5,11 @@ vi.mock("@/services/buyerEmail", () => ({ sendBuyerEmail: vi.fn() }))
 vi.mock("@/services/email", () => ({ sendSameDayAlertEmail: vi.fn(), sendExactDayAlertEmail: vi.fn() }))
 vi.mock("@/features/checkout/completeVenta", () => ({ completeVenta: vi.fn() }))
 
+vi.mock("@/features/checkout/digitalGifts", () => ({ ensureDigitalGifts: vi.fn() }))
+
 import { finalizeVentaPayment } from "./finalizeVentaPayment"
+import { ensureDigitalGifts } from "@/features/checkout/digitalGifts"
+import { completeVenta } from "@/features/checkout/completeVenta"
 import { sendSameDayAlertEmail } from "@/services/email"
 
 // Only the "expected total" lookup matters here: a wrong amount must be refused
@@ -101,5 +105,47 @@ describe("finalizeVentaPayment — ruta gratis", () => {
     const { client, writes } = paidFlow({ ...base, delivery_speed: null, delivery_price: 15000, delivery_ciudad: "Chía" })
     await finalizeVentaPayment(client, "v1", { amountInCents: 5990000, currency: "COP" })
     expect(writes.some((w) => "delivery_date" in w)).toBe(false)
+  })
+})
+
+describe("finalizeVentaPayment — digital", () => {
+  function client() {
+    return {
+      from: (table: string) =>
+        table === "activation_codes"
+          ? { select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [{ code: "VIVA-AAAA2222" }] }) }) }) }) }
+          : {
+              select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { total: 597000 }, error: null }) }) }),
+              update: () => {
+                const chain = {
+                  eq: () => chain,
+                  in: () => chain,
+                  select: async () => ({ data: [{ delivery_type: "digital", quantity: 3 }], error: null }),
+                  then: (resolve: (v: unknown) => void) => resolve({ error: null }),
+                }
+                return chain
+              },
+            },
+    } as unknown as SupabaseClient
+  }
+
+  beforeEach(() => {
+    vi.mocked(ensureDigitalGifts).mockReset()
+    vi.mocked(completeVenta).mockClear()
+  })
+
+  it("issues the gifts of a paid order of several boxes, then completes it", async () => {
+    vi.mocked(ensureDigitalGifts).mockResolvedValue({ ok: true, digital: true, paid: true, quantity: 3, links: [] })
+    const result = await finalizeVentaPayment(client(), "v1", { amountInCents: 59700000, currency: "COP" })
+    expect(result).toEqual({ ok: true, activationCode: "VIVA-AAAA2222" })
+    expect(ensureDigitalGifts).toHaveBeenCalledWith(expect.anything(), "v1")
+    expect(completeVenta).toHaveBeenCalled()
+  })
+
+  it("does not complete the order when the gifts could not be issued", async () => {
+    vi.mocked(ensureDigitalGifts).mockResolvedValue({ ok: false, error: "SERVER_ERROR" })
+    const result = await finalizeVentaPayment(client(), "v1", { amountInCents: 59700000, currency: "COP" })
+    expect(result).toEqual({ ok: false, error: "SERVER_ERROR" })
+    expect(completeVenta).not.toHaveBeenCalled()
   })
 })

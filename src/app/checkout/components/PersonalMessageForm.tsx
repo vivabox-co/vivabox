@@ -15,6 +15,8 @@ type Props = {
   // l'acheteur peut passer à un message par boîte.
   quantity?: number
   onPersonalize?: () => void
+  // Venta digital: se habla de regalos, no de cajas ni tarjetas.
+  digital?: boolean
 }
 
 // Shared text metrics between the textarea and its highlight layer: both must
@@ -30,6 +32,7 @@ export default function PersonalMessageForm({
   onCorazonChange,
   quantity = 1,
   onPersonalize,
+  digital = false,
 }: Props) {
   const several = quantity > 1
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -56,14 +59,16 @@ export default function PersonalMessageForm({
           <p className="font-semibold text-ink">Dale tu toque personal</p>
         </div>
         <p className="text-sm text-[#6B6B6B]">
-          {several
+          {digital
+            ? "Escribe el mensaje que aparecerá al abrir el regalo. Este es el único momento para escribirlo."
+            : several
             ? "Escribe el mensaje para las tarjetas que van dentro de las cajas. Este es el único momento para escribirlo."
             : "Escribe un mensaje para la tarjeta que va dentro de la caja. Este es el único momento para escribirlo."}
         </p>
         {several && (
           <p className="flex items-center gap-2 rounded-[14px] bg-accent-tint px-3.5 py-2.5 text-[13px] text-[#7A3A00]">
             <Gift size={16} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-            <span>Este mensaje irá en <strong>las {quantity} tarjetas</strong>.</span>
+            <span>Este mensaje irá en <strong>{digital ? `los ${quantity} regalos` : `las ${quantity} tarjetas`}</strong>.</span>
           </p>
         )}
       </div>
@@ -140,7 +145,7 @@ export default function PersonalMessageForm({
         <button type="button" onClick={onPersonalize} className="vb-btn-soft w-full min-h-[56px] px-4 py-3 !justify-start text-left">
           <UsersRound size={20} strokeWidth={1.9} className="shrink-0" aria-hidden="true" />
           <span className="flex flex-col">
-            <span className="text-[15px]">Personalizar cada caja</span>
+            <span className="text-[15px]">{digital ? "Personalizar cada regalo" : "Personalizar cada caja"}</span>
             <span className="text-[13px] font-normal text-[#6B6B6B]">Un mensaje y una firma distintos para cada persona.</span>
           </span>
         </button>

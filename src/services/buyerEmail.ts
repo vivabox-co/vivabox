@@ -8,6 +8,7 @@ import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/chec
 import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunVenta } from "@/features/checkout/freeDelivery"
 import { LARGE_ORDER_ESTIMATE, LOGO_ORDER_ESTIMATE, isLargeOrder, isLogoVenta, logoDetails } from "@/features/checkout/delivery"
 import { paymentReference } from "@/services/manualPayment"
+import { ensureDigitalGifts, type GiftLink } from "@/features/checkout/digitalGifts"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
 // à l'équipe). Moments du parcours :
@@ -90,7 +91,7 @@ function summaryRows(venta: Venta): Content["rows"] {
   ]
 }
 
-function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
+function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []): Content {
   const isPhysical = venta.delivery_type === "physical"
   // Adresse complète dans « paid » et « shipped » : l'acheteur peut signaler
   // une erreur. Sans rue enregistrée, on garde la ville seule.
@@ -168,14 +169,30 @@ function buildContent(kind: BuyerEmailKind, venta: Venta): Content {
           ? `Tu pedido llega en ${LARGE_ORDER_ESTIMATE}.`
           : null
 
+    if (!isPhysical) {
+      const several = venta.quantity > 1
+      return {
+        subject: "Pago confirmado — tu Vivabox digital está lista",
+        title: "¡Tu regalo está listo!",
+        paragraphs: [
+          "Tu compra quedó confirmada. Gracias por elegir Vivabox para regalar.",
+          several
+            ? "Cada Vivabox tiene su propio link. Escribe tu mensaje y envía cada link por WhatsApp a quien quieras sorprender."
+            : "Escribe tu mensaje y envía el link por WhatsApp a quien quieras sorprender.",
+          ...links.map((link, i) => `${several ? `Vivabox ${i + 1}: ` : "Tu link: "}${link.url}`),
+          "No abras ni actives el link tú: es para quien recibe el regalo.",
+        ],
+        rows: summaryRows(venta),
+        cta: { label: "Escribir mi mensaje y enviar", href: `${SITE_URL}/checkout/success?ventaId=${venta.id}` },
+      }
+    }
+
     return {
       subject: "Pago confirmado — gracias por regalar una Vivabox",
       title: "¡Pago confirmado!",
       paragraphs: [
         "Tu compra quedó confirmada. Gracias por elegir Vivabox para regalar.",
-        isPhysical
-          ? `Ahora preparamos tu Vivabox con cuidado y te escribimos por aquí cuando salga${destination ? ` hacia ${destination}` : ""}. Nosotros coordinamos todo.`
-          : "Tu Vivabox digital quedó registrada. Nosotros coordinamos todo.",
+        `Ahora preparamos tu Vivabox con cuidado y te escribimos por aquí cuando salga${destination ? ` hacia ${destination}` : ""}. Nosotros coordinamos todo.`,
         ...(sameDayParagraph ? [sameDayParagraph] : []),
         ...(exactDayParagraph ? [exactDayParagraph] : []),
         ...(freeRunParagraph ? [freeRunParagraph] : []),
@@ -333,7 +350,18 @@ export async function sendBuyerEmail(
       return false
     }
 
-    const content = buildContent(kind, venta)
+    let links: GiftLink[] = []
+    if (kind === "paid" && venta.delivery_type === "digital") {
+      // Sin links no hay regalo que enviar: el correo no sale y el equipo recibe la alerta.
+      const gifts = await ensureDigitalGifts(supabase, ventaId)
+      if (!gifts.ok || gifts.links.length === 0) {
+        await reportBuyerEmailFailure(supabase, ventaId, kind, "lookup")
+        return false
+      }
+      links = gifts.links
+    }
+
+    const content = buildContent(kind, venta, links)
     const name = firstName(venta.buyer_name)
     const greeting = name ? `Hola ${name},` : "Hola,"
 
