@@ -214,7 +214,7 @@ describe("sendBuyerEmail — Vivabox digital", () => {
     ensure.mockResolvedValue({ ok: true, digital: true, paid: true, quantity: 2, links })
     await sendBuyerEmail(digital(), base.id as string, "paid")
     const { html } = send.mock.calls[0][0]
-    for (const link of links) expect(html).toContain(`https://wa.me/?text=${encodeURIComponent(`${link.para}, tengo un regalo para ti 🎁\n${link.url}`)}`)
+    for (const link of links) expect(html).toContain(`https://wa.me/?text=${encodeURIComponent(`Hola, ${link.para}. Aquí va un detalle: una Vivabox, para vivir una bonita experiencia 😊\n${link.url}`)}`)
     expect(html.match(/Copiar link/g)).toHaveLength(2)
     expect(html).toContain(`/checkout/success?ventaId=${base.id}&amp;enviar=1`)
   })

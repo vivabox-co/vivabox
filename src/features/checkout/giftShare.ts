@@ -9,6 +9,6 @@ export function giftLabel(link: GiftLink, index: number, total: number) {
 
 export function giftShareHref(link: GiftLink) {
   const name = link.para.trim()
-  const text = `${name ? `${name}, tengo` : "Tengo"} un regalo para ti 🎁\n${link.url}`
+  const text = `Hola${name ? `, ${name}` : ""}. Aquí va un detalle: una Vivabox, para vivir una bonita experiencia 😊\n${link.url}`
   return `https://wa.me/?text=${encodeURIComponent(text)}`
 }
