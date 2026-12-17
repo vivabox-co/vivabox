@@ -12,7 +12,7 @@ export default function BoxFAQ({ validityMonths }: Props) {
     {
       question: "¿Qué recibe la persona que regalo?",
       answer:
-        "Recibe una caja Vivabox física, lista para regalar, con un mensaje personal y un código único de activación. Con ese código podrá descubrir y elegir su experiencia.",
+        "Tú eliges el formato: una caja Vivabox física, lista para regalar, o una Vivabox digital, que le envías por WhatsApp con un link. En los dos casos recibe tu mensaje personal y un código único de activación para descubrir y elegir su experiencia.",
     },
     {
       question: "¿La persona tiene que elegir la experiencia antes de recibir la Vivabox?",
@@ -22,7 +22,7 @@ export default function BoxFAQ({ validityMonths }: Props) {
     {
       question: "¿Cómo funciona la app de la Vivabox?",
       answer:
-        "La Vivabox combina una caja física con la app Vivabox, sencilla de usar. La persona que la recibe activa ahí su código para descubrir las experiencias, elegir una y reservarla. Quien compra la Vivabox no tiene que usar la app ni hacer ninguna gestión.",
+        "La Vivabox combina un regalo, en caja física o digital, con la app Vivabox, sencilla de usar. La persona que la recibe activa ahí su código para descubrir las experiencias, elegir una y reservarla. Quien compra la Vivabox no tiene que usar la app ni hacer ninguna gestión.",
     },
     {
       question: "¿Cómo se reserva la experiencia?",

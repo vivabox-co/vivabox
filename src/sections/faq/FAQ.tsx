@@ -13,7 +13,7 @@ export default function FAQ() {
     {
       question: "¿Cómo funciona Vivabox?",
       answer:
-        "Compras una Vivabox física con un código único y la regalas. La persona que la recibe activa su código, entra a la app Vivabox, explora las experiencias disponibles, elige la que más le guste e inicia su reserva con el acompañamiento del equipo Vivabox.",
+        "Compras una Vivabox, en caja física o digital, con un código único y la regalas. La persona que la recibe activa su código, entra a la app Vivabox, explora las experiencias disponibles, elige la que más le guste e inicia su reserva con el acompañamiento del equipo Vivabox.",
     },
     {
       question: "¿La persona puede elegir cualquier experiencia?",

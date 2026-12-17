@@ -74,7 +74,7 @@ const PLACE_OPTIONS: { value: Place; label: string }[] = [
   { value: "fuera", label: "Fuera de la ciudad" },
 ];
 
-function ExperienceCard({ exp, tone, onOpen }: { exp: Experience; tone: Tone; onOpen: () => void }) {
+function ExperienceCard({ exp, tone, showCategory, onOpen }: { exp: Experience; tone: Tone; showCategory: boolean; onOpen: () => void }) {
   const city = formatCity(exp.city);
   const people = compactPeople(exp.format);
   const color = CATEGORY_COLORS[exp.category] ?? DEFAULT_CATEGORY_COLOR;
@@ -95,7 +95,7 @@ function ExperienceCard({ exp, tone, onOpen }: { exp: Experience; tone: Tone; on
           className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
         <span aria-hidden="true" className={`absolute inset-y-0 left-0 z-10 w-1.5 ${color.dot}`} />
-        {label && (
+        {showCategory && label && (
           <span
             className={`absolute top-2.5 left-4 z-10 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold leading-none text-white ${color.bg}`}
           >
@@ -130,10 +130,12 @@ function ExperienceCard({ exp, tone, onOpen }: { exp: Experience; tone: Tone; on
 function ExperienceRow({
   items,
   tone,
+  showCategory,
   onOpen,
 }: {
   items: Experience[];
   tone: Tone;
+  showCategory: boolean;
   onOpen: (exp: Experience) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -185,6 +187,7 @@ function ExperienceRow({
             key={`${exp.category}|${exp.title}|${exp.city}|${exp.format}`}
             exp={exp}
             tone={tone}
+            showCategory={showCategory}
             onOpen={() => onOpen(exp)}
           />
         ))}
@@ -355,7 +358,7 @@ export default function ExperiencesGrid({
       ) : (
         <div className="mt-2">
           {/* The key sends the row back to its first card when the tab or the filters change. */}
-          <ExperienceRow key={`${tab}|${filters.people}|${filters.place}`} items={items} tone={tone} onOpen={setSelected} />
+          <ExperienceRow key={`${tab}|${filters.people}|${filters.place}`} items={items} tone={tone} showCategory={tab === "all"} onOpen={setSelected} />
         </div>
       )}
 

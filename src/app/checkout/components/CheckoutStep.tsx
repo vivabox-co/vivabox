@@ -35,6 +35,8 @@ import CityField from "./CityField"
 import AddressFields from "./AddressFields"
 import { deliveryDetails, standardizeAddress } from "@/features/checkout/address"
 import CheckoutBox3D from "./CheckoutBox3D"
+import FormatoSwitch from "@/components/FormatoSwitch"
+import RegaloPhone from "@/components/RegaloPhone"
 import {
   SAME_DAY_SPEED,
   SAME_DAY_PROMISE,
@@ -104,7 +106,9 @@ export default function CheckoutStep({ box }: Props) {
 
   const quantity = useCheckoutStore(s => s.quantity)
   const setBox = useCheckoutStore(s => s.setBox)
-  const logo = useCheckoutStore(s => hasLogo(s.quantity, s.withLogo))
+  const digital = useCheckoutStore(s => s.deliveryMethod === "digital")
+  // El logo va impreso en la caja: en digital no aplica.
+  const logo = useCheckoutStore(s => s.deliveryMethod !== "digital" && hasLogo(s.quantity, s.withLogo))
   const setWithLogo = useCheckoutStore(s => s.setWithLogo)
   const setQuantity = useCheckoutStore(s => s.setQuantity)
   const setDeliveryMethod = useCheckoutStore(s => s.setDeliveryMethod)
@@ -147,8 +151,8 @@ export default function CheckoutStep({ box }: Props) {
 
   useEffect(() => {
     setBox(box)
-    // MVP: caja física por domicilio única opción
-    setDeliveryMethod("domicilio")
+    // Se respeta el formato elegido en la página de la box.
+    if (useCheckoutStore.getState().deliveryMethod !== "digital") setDeliveryMethod("domicilio")
   }, [box, setBox, setDeliveryMethod])
 
   // Lien préparé par l'équipe : ?cantidad=13&logo=1 remplit la commande.
@@ -156,8 +160,11 @@ export default function CheckoutStep({ box }: Props) {
     const params = new URLSearchParams(window.location.search)
     const wanted = Number(params.get("cantidad"))
     if (wanted >= 1) setQuantity(wanted)
-    if (params.get("logo") === "1") setWithLogo(true)
-  }, [setQuantity, setWithLogo])
+    if (params.get("logo") === "1") {
+      setDeliveryMethod("domicilio")
+      setWithLogo(true)
+    }
+  }, [setQuantity, setWithLogo, setDeliveryMethod])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only clock, avoids a hydration mismatch
@@ -214,7 +221,7 @@ export default function CheckoutStep({ box }: Props) {
   // SUBMIT
   // ======================
 
-  const needsAddress = true // MVP: domicilio única opción
+  const needsAddress = !digital
 
   // La zona se deduce de la ciudad escrita ; el servidor la vuelve a deducir.
   const cityResult = resolveCity(city)
@@ -246,7 +253,7 @@ export default function CheckoutStep({ box }: Props) {
   // Sin zona elegida todavía no se suma ningún envío.
   const speed = sameDaySelected ? SAME_DAY_SPEED : exactDaySelected ? EXACT_DAY_SPEED : null
   const dateMissing = exactDaySelected && !selectedDate
-  const { base: baseDelivery, extra } = deliveryZone && !needsQuote && !dateMissing
+  const { base: baseDelivery, extra } = !digital && deliveryZone && !needsQuote && !dateMissing
     ? deliveryQuote({ zone: deliveryZone, quantity, speed, date: selectedDate })
     : { base: 0, extra: 0 }
   const subtotal = subtotalFor(quantity, logo)
@@ -326,11 +333,13 @@ export default function CheckoutStep({ box }: Props) {
             email: buyerEmail.trim(),
             phone: buyerPhone.trim(),
           },
-          delivery: {
-            type: "physical",
-            speed,
-            ...(exactDaySelected && { date: selectedDate }),
-          },
+          delivery: digital
+            ? { type: "digital" }
+            : {
+                type: "physical",
+                speed,
+                ...(exactDaySelected && { date: selectedDate }),
+              },
           destination: deliveryDestination,
           recipient: {
             name: recipientName.trim(),
@@ -487,16 +496,20 @@ export default function CheckoutStep({ box }: Props) {
           <div className="space-y-4 lg:space-y-6 lg:sticky lg:top-24 animate-step">
 
             <div className="flex items-center gap-3 lg:flex-col lg:items-start lg:gap-6">
-              {box.image && <CheckoutBox3D photo={box.image} />}
+              {digital ? (
+                <RegaloPhone className="shrink-0 mx-2 lg:mx-16 lg:my-14 lg:scale-150" />
+              ) : (
+                box.image && <CheckoutBox3D photo={box.image} />
+              )}
               <div className="min-w-0 space-y-2 lg:space-y-3">
                 <h1 className="text-[26px] lg:text-[40px] leading-[1.05] font-extrabold tracking-tight text-ink">
                   Tu Vivabox
                 </h1>
                 <p className="text-sm lg:text-base leading-snug text-ink/75">
-                  Una caja de regalo. Quien la recibe elige su experiencia.
+                  {digital ? "Un regalo por link." : "Una caja de regalo."} Quien la recibe elige su experiencia.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  <span className="vb-pill"><Truck size={14} strokeWidth={2} />Bogotá y alrededores</span>
+                  {!digital && <span className="vb-pill"><Truck size={14} strokeWidth={2} />Bogotá y alrededores</span>}
                   <span className="vb-pill"><Pencil size={14} strokeWidth={2} />Tu mensaje, después</span>
                 </div>
               </div>
@@ -515,7 +528,7 @@ export default function CheckoutStep({ box }: Props) {
               </span>
               </div>
 
-              {quantity >= LOGO_MIN_BOXES && (
+              {!digital && quantity >= LOGO_MIN_BOXES && (
                 <div className="border-t border-black/5 pt-3">
                   <label className="flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
                     <input type="checkbox" checked={logo} onChange={(e) => setWithLogo(e.target.checked)} className="h-4 w-4 accent-primary" />
@@ -533,7 +546,37 @@ export default function CheckoutStep({ box }: Props) {
           {/* RIGHT — una sola página : dónde, tipo de envío, total */}
           <div className="space-y-4 animate-step" style={{ animationDelay: "120ms" }}>
 
+            <div className="vb-card p-4 sm:p-5 space-y-3">
+              <h2 className="text-lg font-bold text-ink tracking-tight px-0.5">¿Cómo la quieres regalar?</h2>
+              <FormatoSwitch />
+            </div>
+
+            {digital && (
+              <div className="vb-card p-4 sm:p-5 space-y-3">
+                <h2 className="text-lg font-bold text-ink tracking-tight px-0.5">¿A dónde te enviamos el link?</h2>
+                <Field
+                  label="Tu nombre"
+                  placeholder="Nombre completo"
+                  autoComplete="name"
+                  value={buyerName}
+                  onChange={(e) => setBuyerField({ name: e.target.value })}
+                />
+                <Field
+                  label="Tu email"
+                  type="email"
+                  placeholder="tu@email.com"
+                  autoComplete="email"
+                  value={buyerEmail}
+                  onChange={(e) => setBuyerField({ email: e.target.value })}
+                />
+                <p className="text-xs text-[#6B6B6B] leading-relaxed">
+                  Te llega apenas se confirme tu pago. Después le pones tu mensaje y se la envías cuando quieras.
+                </p>
+              </div>
+            )}
+
             {/* ¿DÓNDE LA ENVIAMOS? */}
+            {!digital && (
             <div className="vb-card p-4 sm:p-5 space-y-3">
               <h2 className="text-lg font-bold text-ink tracking-tight px-0.5">¿Dónde la enviamos?</h2>
 
@@ -647,8 +690,11 @@ export default function CheckoutStep({ box }: Props) {
               </div>
             </div>
 
+            )}
+
             {/* TIPO DE ENVÍO — el título de cada opción dice cuándo llega ; en
                 orden de precio creciente. */}
+            {!digital && (
             <div className="vb-card p-4 sm:p-5 space-y-2.5">
               <h2 className="text-lg font-bold text-ink tracking-tight px-0.5 pb-0.5">¿Cuándo debe llegar?</h2>
 
@@ -767,6 +813,8 @@ export default function CheckoutStep({ box }: Props) {
               )}
             </div>
 
+            )}
+
             {/* TOTAL */}
             <div className="vb-card p-4 sm:p-5 space-y-3">
               <div className="space-y-1.5 text-sm text-[#6B6B6B]">
@@ -774,10 +822,12 @@ export default function CheckoutStep({ box }: Props) {
                   <span>Vivabox × {quantity}</span>
                   <span>${formatPrice(subtotal)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>{sameDaySelected ? "Envío hoy mismo" : exactDaySelected ? "Envío el día elegido" : "Envío"}</span>
-                  <span>{dateMissing ? "Elige la fecha" : needsQuote ? "Por confirmar" : deliveryZone ? (delivery > 0 ? `+$${formatPrice(delivery)}` : "Gratis") : outOfZone ? "No disponible" : "Según la ciudad"}</span>
-                </div>
+                {!digital && (
+                  <div className="flex justify-between">
+                    <span>{sameDaySelected ? "Envío hoy mismo" : exactDaySelected ? "Envío el día elegido" : "Envío"}</span>
+                    <span>{dateMissing ? "Elige la fecha" : needsQuote ? "Por confirmar" : deliveryZone ? (delivery > 0 ? `+$${formatPrice(delivery)}` : "Gratis") : outOfZone ? "No disponible" : "Según la ciudad"}</span>
+                  </div>
+                )}
                 {hasBenefit && (
                   <div className="flex justify-between text-green-700">
                     <span>Beneficio</span>
@@ -812,7 +862,7 @@ export default function CheckoutStep({ box }: Props) {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 size={13} strokeWidth={2} className="text-green-700 shrink-0" />
-                Entrega garantizada
+                {digital ? "6 meses para usarla" : "Entrega garantizada"}
               </span>
             </div>
           </div>

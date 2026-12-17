@@ -66,7 +66,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "INVALID_QUANTITY" })
     }
 
-    const withLogo = body.logo === true
+    // El logo va impreso en la caja: nunca en una venta digital.
+    const withLogo = body.logo === true && delivery?.type !== "digital"
     if (withLogo && quantity < LOGO_MIN_BOXES) {
       return NextResponse.json({ ok: false, error: "INVALID_QUANTITY" })
     }
