@@ -725,6 +725,7 @@ function SuccessPageContent() {
                 </div>
               )}
               <MessageCardPreview
+                para={shownCard.para}
                 mensaje={shownCard.mensaje.slice(0, MESSAGE_MAX_LENGTH)}
                 firma={shownCard.firma}
                 corazon={shownCard.corazon}
