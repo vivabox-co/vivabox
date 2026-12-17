@@ -612,6 +612,14 @@ exacto y toca **"Ya hice el pago"**. El equipo verifica a mano en Bancolombia.
    `/checkout/success?…&pending=1` (el enlace que el back-office manda por
    WhatsApp sigue funcionando).
 
+**Vivabox digital, en `/checkout/success`:** mientras el comprador escribe ve la
+carta tal como la recibirá (a la derecha en desktop, debajo del formulario en
+móvil, nunca fija en móvil). Los links de regalo aparecen solo después de
+"Guardar mensaje" o "Continuar sin mensaje" (o al reabrir la página con el
+mensaje ya guardado), y van encima de la carta. Con varios regalos: "El mismo
+mensaje para los N" (por defecto, nombres opcionales) o "Un mensaje distinto para
+cada uno" (nombre obligatorio, se cambia de persona con botones).
+
 `/api/checkout/complete` solo se llama con la venta pagada: una venta en
 verificación se queda `reserved`.
 

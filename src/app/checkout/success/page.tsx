@@ -13,6 +13,8 @@ import PersonalMessageForm from "../components/PersonalMessageForm"
 import PerBoxMessageForm, { resolveCaja, type CajaDraft } from "../components/PerBoxMessageForm"
 import MessageCardPreview from "../components/MessageCardPreview"
 import GiftLinks from "../components/GiftLinks"
+import GiftLetterPreview from "../components/GiftLetterPreview"
+import DigitalMessageForm, { GiftPills } from "../components/DigitalMessageForm"
 import type { GiftLink } from "@/features/checkout/digitalGifts"
 
 type OrderSnapshot = {
@@ -132,7 +134,10 @@ function SuccessPageContent() {
     fetch(`/api/checkout/message?ventaId=${encodeURIComponent(ventaId)}`)
       .then(res => res.json())
       .then(data => {
-        if (!cancelled && data.ok && Number.isInteger(data.quantity) && data.quantity > 0) setServerQuantity(data.quantity)
+        if (cancelled || !data.ok) return
+        if (Number.isInteger(data.quantity) && data.quantity > 0) setServerQuantity(data.quantity)
+        // Página reabierta con el mensaje ya guardado: nada que escribir.
+        if (data.written === true) setPhase(current => (current === "writing" ? "already" : current))
       })
       .catch(() => {})
 
@@ -196,7 +201,8 @@ function SuccessPageContent() {
   const quantity = serverQuantity ?? order?.quantity ?? 1
   const common = { mensaje, firma, corazon }
   const boxes = cajas.map(caja => resolveCaja(caja, common))
-  const missingPara = perBox && cajas.some(caja => !caja.para.trim())
+  const drafts: CajaDraft[] = Array.from({ length: quantity }, (_, i) => cajas[i] ?? { para: "", mensaje: null, firma: null, corazon: null })
+  const missingPara = perBox && drafts.some(caja => !caja.para.trim())
 
   function personalize() {
     // Keep what was already typed per box if the buyer comes back to it.
@@ -208,7 +214,12 @@ function SuccessPageContent() {
   }
 
   function updateCaja(index: number, patch: Partial<CajaDraft>) {
-    setCajas(prev => prev.map((caja, i) => (i === index ? { ...caja, ...patch } : caja)))
+    setCajas(prev =>
+      Array.from({ length: Math.max(quantity, prev.length) }, (_, i) => {
+        const caja = prev[i] ?? { para: "", mensaje: null, firma: null, corazon: null }
+        return i === index ? { ...caja, ...patch } : caja
+      }),
+    )
   }
 
   const digital = gifts?.digital ?? (order ? !order.isPhysical : false)
@@ -220,7 +231,9 @@ function SuccessPageContent() {
     if (sendBoxes) {
       if (missingPara) {
         setShowErrors(true)
-        document.getElementById(`para-${cajas.findIndex(caja => !caja.para.trim()) + 1}`)?.focus()
+        const first = drafts.findIndex(caja => !caja.para.trim())
+        setPreviewIndex(first)
+        document.getElementById(digital ? "para" : `para-${first + 1}`)?.focus()
         return
       }
       if (boxes.some(box => messageOverflow(box.mensaje) > 0)) return
@@ -231,13 +244,18 @@ function SuccessPageContent() {
 
     try {
       const text = withMessage && !perBox ? mensaje.trim() : ""
+      // Digital, mismo mensaje para varios: con al menos un nombre escrito, se
+      // guarda una entrada por regalo para que cada link lleve su nombre.
+      const sendNamed = digital && !perBox && quantity > 1 && !!text && drafts.some(caja => caja.para.trim())
       const cards: SavedCard[] = sendBoxes
         ? boxes.map(box => ({ para: box.para.trim(), mensaje: box.mensaje.trim(), firma: box.firma.trim(), corazon: box.corazon }))
-        : text
-          ? [{ mensaje: text, firma: firma.trim(), corazon }]
-          : []
+        : sendNamed
+          ? drafts.map(caja => ({ para: caja.para.trim(), mensaje: text, firma: firma.trim(), corazon }))
+          : text
+            ? [{ mensaje: text, firma: firma.trim(), corazon, ...(digital && quantity === 1 && { para: para.trim() }) }]
+            : []
 
-      const body = sendBoxes
+      const body = sendBoxes || sendNamed
         ? {
             ventaId,
             cajas: cards.map(card => ({
@@ -302,6 +320,42 @@ function SuccessPageContent() {
     ? previewCards.map((card, i) => card.para?.trim() || `Caja ${i + 1}`)
     : []
 
+  // Vivabox digital: la carta que verá quien recibe, mientras se escribe y ya guardada.
+  const giftIndex = Math.min(previewIndex, quantity - 1)
+  const giftCard: SavedCard | null = !digital
+    ? null
+    : writing
+      ? quantity > 1
+        ? perBox
+          ? resolveCaja(drafts[giftIndex], common)
+          : { ...common, para: drafts[giftIndex].para }
+        : { ...common, para }
+      : savedCards?.[Math.min(previewIndex, savedCards.length - 1)] ?? null
+  const giftChoices: CajaDraft[] = writing
+    ? quantity > 1 && (perBox || drafts.some(caja => caja.para.trim())) ? drafts : []
+    : savedPerBox && savedCards
+      ? savedCards.map(card => ({ para: card.para ?? "", mensaje: null, firma: null, corazon: null }))
+      : []
+  const waitingLink = writing && (
+    <p className="text-[13px] text-[#6B6B6B] text-center pt-1">
+      {payment === "paid"
+        ? quantity > 1 ? "Tus links de regalo aparecen apenas guardes tu mensaje." : "Tu link de regalo aparece apenas guardes tu mensaje."
+        : "Tu link de regalo aparece apenas confirmemos tu pago."}
+    </p>
+  )
+  const closing = (
+    <>
+      <p className="text-center text-sm text-[#6B6B6B]">
+        Gracias por elegir Vivabox. Ahora empieza la mejor parte.
+      </p>
+
+      <Link href="/" className="vb-btn-primary w-full h-12">
+        Seguir comprando
+        <ArrowRight size={18} strokeWidth={2} className="vb-cta-icon" />
+      </Link>
+    </>
+  )
+
   const tooLong = perBox
     ? boxes.some(box => messageOverflow(box.mensaje) > 0)
     : messageOverflow(mensaje) > 0
@@ -350,7 +404,7 @@ function SuccessPageContent() {
     <>
       <CheckoutProgress current="enviar" completed={!writing && payment === "paid"} />
 
-      <div className={`${showCard ? "max-w-[1040px]" : "max-w-[520px]"} mx-auto py-8 px-4 space-y-6 ${writing ? "pb-32 lg:pb-12" : "pb-12"}`}>
+      <div className={`${(digital ? writing || !!giftCard : showCard) ? "max-w-[1040px]" : "max-w-[520px]"} mx-auto py-8 px-4 space-y-6 ${writing ? "pb-32 lg:pb-12" : "pb-12"}`}>
 
         {/* HEADER */}
         {payment === "paid" && (
@@ -417,7 +471,7 @@ function SuccessPageContent() {
 
         {/* Desktop: rows share the same two columns, so each left block has its
             right-hand neighbour at the same level (cards stretch to equal height). */}
-        <div className={`grid gap-6 ${showCard ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-8" : ""}`}>
+        <div className={`grid gap-6 ${(digital ? writing || !!giftCard : showCard) ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-8" : ""}`}>
 
           {/* ROW 1 — confirmation | destination */}
           <div className="vb-card p-5 space-y-3">
@@ -429,7 +483,7 @@ function SuccessPageContent() {
                 </div>
                 <div className="flex items-center gap-2 text-sm text-ink/80">
                   <Sparkles size={16} strokeWidth={2} className="text-primary shrink-0" />
-                  {digital ? "Ya la puedes enviar por WhatsApp" : "Estamos preparando tu Vivabox"}
+                  {!digital ? "Estamos preparando tu Vivabox" : writing ? "Escribe tu mensaje y después lo envías por WhatsApp" : "Ya la puedes enviar por WhatsApp"}
                 </div>
               </>
             ) : (
@@ -470,26 +524,32 @@ function SuccessPageContent() {
           <div className="space-y-6">
             {writing && (
               <>
-                {digital && !perBox && quantity === 1 && (
-                  <label className="vb-card p-5 flex flex-col gap-2 text-sm font-semibold text-ink">
-                    ¿Para quién es?
-                    <input
-                      className="vb-input font-normal"
-                      placeholder="Su nombre"
-                      maxLength={60}
-                      value={para}
-                      onChange={(e) => setPara(e.target.value)}
-                    />
-                  </label>
-                )}
-                {perBox ? (
+                {digital ? (
+                  <DigitalMessageForm
+                    quantity={quantity}
+                    perBox={perBox}
+                    onModeChange={each => (each ? personalize() : setPerBox(false))}
+                    common={common}
+                    onCommonChange={patch => {
+                      if (patch.mensaje !== undefined) setMensaje(patch.mensaje)
+                      if (patch.firma !== undefined) setFirma(patch.firma)
+                      if (patch.corazon !== undefined) setCorazon(patch.corazon)
+                    }}
+                    para={para}
+                    onParaChange={setPara}
+                    cajas={drafts}
+                    onCajaChange={updateCaja}
+                    selected={giftIndex}
+                    onSelect={setPreviewIndex}
+                    showErrors={showErrors}
+                  />
+                ) : perBox ? (
                   <PerBoxMessageForm
                     cajas={cajas}
                     common={common}
                     showErrors={showErrors}
                     onChange={updateCaja}
                     onBackToCommon={() => setPerBox(false)}
-                    digital={digital}
                   />
                 ) : (
                   <PersonalMessageForm
@@ -501,18 +561,22 @@ function SuccessPageContent() {
                     onCorazonChange={setCorazon}
                     quantity={quantity}
                     onPersonalize={personalize}
-                    digital={digital}
                   />
                 )}
-                <div className="hidden lg:block">{messageActions}</div>
+                <div className="hidden lg:block">
+                  {messageActions}
+                  {digital && waitingLink}
+                </div>
               </>
             )}
 
-            {payment === "paid" && gifts && gifts.links.length > 0 && (
+            {/* Los links solo aparecen con el mensaje guardado (o saltado): así
+                nadie envía su regalo sin el mensaje. */}
+            {payment === "paid" && !writing && gifts && gifts.links.length > 0 && (
               <GiftLinks links={gifts.links} writing={writing} />
             )}
 
-            {(phase === "saved" || phase === "already") && (
+            {(phase === "already" || (phase === "saved" && !digital)) && (
               <div className="vb-card p-5 space-y-2">
                 <div className="flex items-center gap-2.5">
                   <span className="shrink-0 w-9 h-9 rounded-full bg-black/[0.04] flex items-center justify-center">
@@ -546,19 +610,26 @@ function SuccessPageContent() {
               </div>
             )}
 
-            {!writing && (
-              <>
-                <p className="text-center text-sm text-[#6B6B6B]">
-                  Gracias por elegir Vivabox. Ahora empieza la mejor parte.
-                </p>
-
-                <Link href="/" className="vb-btn-primary w-full h-12">
-                  Seguir comprando
-                  <ArrowRight size={18} strokeWidth={2} className="vb-cta-icon" />
-                </Link>
-              </>
-            )}
+            {/* Con la carta a la vista (digital), el cierre va debajo de ella en móvil. */}
+            {!writing && (giftCard ? <div className="hidden lg:block space-y-6">{closing}</div> : closing)}
           </div>
+
+          {giftCard && (
+            <div className="space-y-3 self-start lg:sticky lg:top-24">
+              {giftChoices.length > 1 && <GiftPills cajas={giftChoices} selected={Math.min(previewIndex, giftChoices.length - 1)} onSelect={setPreviewIndex} />}
+              <p className="text-xs text-[#6B6B6B] text-center">
+                {writing ? "Así lo va a ver al abrir su regalo" : "Mensaje guardado. Así lo va a recibir."}
+              </p>
+              <GiftLetterPreview
+                para={giftCard.para ?? ""}
+                mensaje={giftCard.mensaje.slice(0, MESSAGE_MAX_LENGTH)}
+                firma={signatureText(giftCard.firma, giftCard.corazon)}
+                animate={phase === "saved"}
+              />
+              {writing && <div className="lg:hidden">{waitingLink}</div>}
+              {!writing && <div className="lg:hidden space-y-6 pt-3">{closing}</div>}
+            </div>
+          )}
 
           {showCard && !digital && (
             <div className="space-y-3 self-start">

@@ -151,6 +151,16 @@ describe("/api/checkout/message", () => {
       expect(db.last("ventas", "update")).toBeUndefined()
     })
 
+    it("accepts missing names for a digital order", async () => {
+      const db = setup({
+        "ventas.select": () => ({ data: { quantity: 4, delivery_type: "digital" } }),
+        "ventas.update": () => ({ data: [{ id: "v1" }] }),
+      })
+      const missing = cajas.map(c => ({ ...c, para: "" }))
+      expect(await json(await save({ ventaId: "v1", cajas: missing }))).toMatchObject({ ok: true })
+      expect(db.last("ventas", "update")).toBeDefined()
+    })
+
     it("refuses a list that does not match the number of boxes in the order", async () => {
       const db = setup(fourBoxes)
       expect(await json(await save({ ventaId: "v1", cajas: cajas.slice(0, 3) }))).toMatchObject({ error: "INVALID_CAJAS" })
@@ -187,7 +197,7 @@ describe("GET /api/checkout/message", () => {
 
   it("gives the number of boxes, and no message text", async () => {
     setup({ "ventas.select": () => ({ data: { quantity: 4 } }) })
-    expect(await json(await info("?ventaId=v1"))).toEqual({ ok: true, quantity: 4 })
+    expect(await json(await info("?ventaId=v1"))).toEqual({ ok: true, quantity: 4, written: false })
   })
 
   it("requires a venta id and says NOT_FOUND for an unknown one", async () => {

@@ -27,7 +27,8 @@ export type CajaMensaje = { para: string; mensaje: string; de: string }
 export function cajasSummaryText(cajas: CajaMensaje[]): string {
   return cajas
     .map((caja, i) => {
-      const lines = [`Caja ${i + 1} · Para ${caja.para}`]
+      // Vivabox digital: el nombre es opcional.
+      const lines = [caja.para ? `Caja ${i + 1} · Para ${caja.para}` : `Caja ${i + 1}`]
       if (caja.mensaje) {
         lines.push(caja.mensaje)
         if (caja.de) lines.push(`— ${caja.de}`)
