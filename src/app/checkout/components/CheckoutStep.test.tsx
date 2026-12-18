@@ -64,14 +64,23 @@ async function typeCity(u: ReturnType<typeof user>, value: string) {
   await u.tab()
 }
 
+// Dirección en los cuatro campos : « Carrera 7 # 10-20 » (la vía tal como está en la lista).
+async function typeStreet(u: ReturnType<typeof user>, street: string) {
+  const m = /^(Avenida Calle|Avenida Carrera|Avenida|Calle|Carrera|Diagonal|Transversal|Circular) (\S+) # (\S+)-(\S+)$/.exec(street)!
+  await u.selectOptions(screen.getByLabelText("Tipo de vía"), m[1])
+  await u.type(screen.getByLabelText("Número de la vía"), m[2])
+  await u.type(screen.getByLabelText("Número del cruce"), m[3])
+  await u.type(screen.getByLabelText("Placa"), m[4])
+}
+
 async function fillSelf(u: ReturnType<typeof user>, overrides: Partial<Record<"name" | "phone" | "email" | "city" | "address" | "barrio", string>> = {}) {
-  const v = { name: "  Ana Pérez ", phone: "3001234567", email: "ana@example.com", city: "Bogotá", address: "Cra 7 # 10-20", barrio: "Chicó", ...overrides }
+  const v = { name: "  Ana Pérez ", phone: "3001234567", email: "ana@example.com", city: "Bogotá", address: "Carrera 7 # 10-20", barrio: "Chicó", ...overrides }
   await u.click(screen.getByLabelText("En mi dirección"))
   if (v.name) await u.type(screen.getByLabelText("Nombre completo"), v.name)
   if (v.phone) await u.type(screen.getByLabelText("WhatsApp"), v.phone)
   if (v.email) await u.type(screen.getByLabelText("Email"), v.email)
   if (v.city) await typeCity(u, v.city)
-  if (v.address) await u.type(screen.getByLabelText("Dirección"), v.address)
+  if (v.address) await typeStreet(u, v.address)
   if (v.barrio) await u.type(screen.getByLabelText("Barrio (opcional)"), v.barrio)
 }
 
@@ -97,6 +106,7 @@ afterEach(() => {
 describe("<CheckoutStep /> — what the buyer sees", () => {
   it("shows the box, the quantity and the price from the catalogue", () => {
     act(() => useCheckoutStore.getState().setQuantity(3))
+    act(() => useCheckoutStore.getState().setAddressInfo({ address: "", city: "", addressExtra: "" })) // sin ciudad todavía
     render(<CheckoutStep box={box} />)
     expect(screen.getByRole("heading", { name: "Tu Vivabox" })).toBeTruthy()
     expect(screen.getByText("Vivabox × 3", { selector: "p" })).toBeTruthy()
@@ -114,12 +124,12 @@ describe("<CheckoutStep /> — what the buyer sees", () => {
   it("shows the address form only once a destination is chosen", async () => {
     const u = user()
     render(<CheckoutStep box={box} />)
-    expect(screen.queryByLabelText("Dirección")).toBeNull()
+    expect(screen.queryByRole("group", { name: "Dirección" })).toBeNull()
 
     await u.click(screen.getByLabelText("En mi dirección"))
     expect(screen.getByLabelText("Nombre completo")).toBeTruthy()
-    expect(screen.getByLabelText("Dirección")).toBeTruthy()
-    expect(cityInput()).toBeTruthy()
+    expect(screen.getByRole("group", { name: "Dirección" })).toBeTruthy()
+    expect(cityInput().value).toBe("Bogotá")
     expect(screen.queryByLabelText("Su nombre")).toBeNull()
 
     await u.click(screen.getByLabelText("A quien la recibe"))
@@ -144,11 +154,43 @@ describe("<CheckoutStep /> — the address", () => {
     return u
   }
 
+  it("writes the street in four fields and keeps one clean line", async () => {
+    const u = await open()
+    await u.selectOptions(screen.getByLabelText("Tipo de vía"), "Avenida Calle")
+    await u.type(screen.getByLabelText("Número de la vía"), "26")
+    await u.type(screen.getByLabelText("Número del cruce"), "19b")
+    await u.type(screen.getByLabelText("Placa"), "95")
+    expect(useCheckoutStore.getState().address).toBe("Avenida Calle 26 # 19B-95")
+    await u.tab()
+    expect(value("Número del cruce")).toBe("19B")
+    expect(screen.getByText("Avenida Calle 26 # 19B-95", { selector: "span" })).toBeTruthy()
+  })
+
+  it("stores nothing until the street is complete", async () => {
+    const u = await open()
+    await u.type(screen.getByLabelText("Número de la vía"), "26")
+    expect(useCheckoutStore.getState().address).toBe("")
+    await u.type(screen.getByLabelText("Número del cruce"), "19")
+    await u.type(screen.getByLabelText("Placa"), "xx95zz")
+    expect(useCheckoutStore.getState().address).toBe("")
+    expect(screen.getByText(/Revisa los números/)).toBeTruthy()
+  })
+
+  it("splits a full address pasted in the first field", async () => {
+    const u = await open()
+    await u.click(screen.getByLabelText("Número de la vía"))
+    await u.paste("Carrera 7 # 10-20")
+    expect(useCheckoutStore.getState().address).toBe("Carrera 7 # 10-20")
+    expect((screen.getByLabelText("Tipo de vía") as HTMLSelectElement).value).toBe("Carrera")
+    expect(value("Placa")).toBe("20")
+  })
+
   it.each([
     ["cll 93a 47 15", "Calle 93A # 47-15"],
     ["Km 11 via Siberia-Tenjo", "Km 11 via Siberia-Tenjo"],
-  ])("on leaving the field, %s becomes %s", async (typed, expected) => {
+  ])("in the free field, on leaving it, %s becomes %s", async (typed, expected) => {
     const u = await open()
+    await u.click(screen.getByRole("button", { name: /Mi dirección es otra/ }))
     await u.type(screen.getByLabelText("Dirección"), typed)
     expect(value("Dirección")).toBe(typed)
     await u.tab()
@@ -157,6 +199,7 @@ describe("<CheckoutStep /> — the address", () => {
 
   it("moves a trailing apartment to its own field", async () => {
     const u = await open()
+    await u.click(screen.getByRole("button", { name: /Mi dirección es otra/ }))
     await u.type(screen.getByLabelText("Dirección"), "cll 114a#15b-39 apto 604")
     await u.tab()
     expect(value("Dirección")).toBe("Calle 114A # 15B-39")
@@ -200,7 +243,6 @@ describe("<CheckoutStep /> — before paying", () => {
     expect(message).toContain("tu email")
     expect(message).toContain("dónde la enviamos")
     expect(message).toContain("la dirección")
-    expect(message).toContain("la ciudad")
   })
 
   it("asks for the buyer's WhatsApp when delivering to oneself, and the recipient's when it is a gift", async () => {
@@ -255,7 +297,7 @@ describe("<CheckoutStep /> — before paying", () => {
     await u.type(screen.getByLabelText("Su nombre"), "Luis")
     await u.type(screen.getByLabelText("Su WhatsApp"), "3109999999")
     await typeCity(u, "chia")
-    await u.type(screen.getByLabelText("Dirección"), "Av 6 # 20-10")
+    await typeStreet(u, "Avenida 6 # 20-10")
     await u.type(screen.getByLabelText("Barrio (opcional)"), "Centro")
     await u.type(screen.getByLabelText("Tu nombre"), "Ana")
     await u.type(screen.getByLabelText("Tu email"), "ana@example.com")
@@ -402,6 +444,7 @@ describe("<CheckoutStep /> — same-day delivery", () => {
   })
 
   it("waits for the city before it can be selected", async () => {
+    useCheckoutStore.getState().setAddressInfo({ address: "", city: "", addressExtra: "" })
     render(<CheckoutStep box={box} />)
     expect(await screen.findByText("Para direcciones en Bogotá")).toBeTruthy()
     expect(sameDayRadio().disabled).toBe(true)
@@ -462,6 +505,7 @@ describe("<CheckoutStep /> — delivery city", () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await u.click(screen.getByLabelText("En mi dirección"))
+    await u.clear(cityInput()) // la ciudad viene con « Bogotá »
     return u
   }
   const whatsappText = () =>
@@ -588,11 +632,13 @@ describe("<CheckoutStep /> — delivery city", () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await u.click(screen.getByLabelText("En mi dirección"))
+    await u.clear(cityInput())
     await u.type(cityInput(), "Avenida Calle 26 # 19B- 95")
     await u.tab()
     expect(cityInput().value).toBe("")
-    expect((screen.getByLabelText("Dirección") as HTMLInputElement).value).toContain("Calle 26")
-    expect(screen.getByRole("status").textContent).toContain("¿En qué ciudad queda?")
+    expect(useCheckoutStore.getState().address).toBe("Avenida Calle 26 # 19B-95")
+    expect((screen.getByLabelText("Número del cruce") as HTMLInputElement).value).toBe("19B")
+    expect(screen.getAllByRole("status").map((n) => n.textContent).join(" ")).toContain("¿En qué ciudad queda?")
     await u.click(screen.getByRole("button", { name: "Es en Bogotá" }))
     expect(cityInput().value).toBe("Bogotá")
   })
@@ -601,7 +647,8 @@ describe("<CheckoutStep /> — delivery city", () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await u.click(screen.getByLabelText("En mi dirección"))
-    await u.type(screen.getByLabelText("Dirección"), "Cra 7 # 1-2")
+    await typeStreet(u, "Carrera 7 # 1-2")
+    await u.clear(cityInput())
     await u.type(cityInput(), "Avenida Calle 26 # 19B- 95")
     await u.tab()
     expect(cityInput().value).toBe("Avenida Calle 26 # 19B- 95")
