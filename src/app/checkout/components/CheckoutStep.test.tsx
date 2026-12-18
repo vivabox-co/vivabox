@@ -584,6 +584,31 @@ describe("<CheckoutStep /> — delivery city", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("moves an address typed in the city field to the address field", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await u.click(screen.getByLabelText("En mi dirección"))
+    await u.type(cityInput(), "Avenida Calle 26 # 19B- 95")
+    await u.tab()
+    expect(cityInput().value).toBe("")
+    expect((screen.getByLabelText("Dirección") as HTMLInputElement).value).toContain("Calle 26")
+    expect(screen.getByRole("status").textContent).toContain("¿En qué ciudad queda?")
+    await u.click(screen.getByRole("button", { name: "Es en Bogotá" }))
+    expect(cityInput().value).toBe("Bogotá")
+  })
+
+  it("only explains when the address field is already filled", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await u.click(screen.getByLabelText("En mi dirección"))
+    await u.type(screen.getByLabelText("Dirección"), "Cra 7 # 1-2")
+    await u.type(cityInput(), "Avenida Calle 26 # 19B- 95")
+    await u.tab()
+    expect(cityInput().value).toBe("Avenida Calle 26 # 19B- 95")
+    expect(screen.getByRole("status").textContent).toContain("Parece una dirección")
+    expect(screen.getByRole("status").textContent).not.toContain("No reconocemos")
+  })
+
   it("blocks an unrecognised city and offers WhatsApp", async () => {
     const u = user()
     render(<CheckoutStep box={box} />)

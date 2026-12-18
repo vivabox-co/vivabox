@@ -422,7 +422,13 @@ export default function CheckoutStep({ box }: Props) {
     setRecipientInfo({ name: recipientName, phone: recipientPhone, ...patch })
   const addressFields = (
     <>
-      <CityField value={city} quantity={quantity} onChange={(next) => setAddressInfo({ address, city: next, addressExtra })} />
+      <CityField
+        value={city}
+        quantity={quantity}
+        address={address}
+        onChange={(next) => setAddressInfo({ address, city: next, addressExtra })}
+        onMoveAddress={(nextAddress, nextCity) => setAddressInfo({ address: nextAddress, city: nextCity, addressExtra })}
+      />
       <AddressFields />
     </>
   )
