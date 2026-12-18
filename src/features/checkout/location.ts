@@ -113,3 +113,30 @@ export function deliveryZoneFor(input: string | null | undefined): DeliveryZone 
   const result = resolveCity(input)
   return result.status === "found" && result.place.zone !== "outside" ? result.place.zone : null
 }
+
+// ¿Lo escrito en el campo « ciudad » es en realidad una dirección? Pasa a menudo:
+// ese campo es el primero del formulario. Hace falta una vía y un número
+// (« Avenida Calle 26 # 19B-95 »), así « Calle Larga » o « Avenida Boyacá » no cuentan.
+const STREET_WORDS = /\b(calle|cl|carrera|cra|cr|kr|kra|avenida|av|avda|ak|ac|diagonal|diag|dg|transversal|trans|tv|autopista|circular|via)\b/
+
+export function looksLikeAddress(input: string | null | undefined): boolean {
+  const raw = input ?? ""
+  if (!/\d/.test(raw)) return false
+  if (/#|\bn[oº°]\.?\s*\d/i.test(raw)) return true
+  return STREET_WORDS.test(normalizePlace(raw))
+}
+
+// Separa « Calle 26 # 19B-95, Bogotá » en dirección y ciudad. La ciudad solo se
+// toma cuando está escrita; nunca se adivina por el nombre de la calle (« Calle 26 »
+// existe en muchas ciudades).
+export function splitAddressFromCity(input: string): { address: string; city: string } {
+  const text = input.trim()
+  const comma = text.lastIndexOf(",")
+  if (comma > 0) {
+    const tail = resolveCity(text.slice(comma + 1))
+    if (tail.status === "found") return { address: text.slice(0, comma).trim(), city: tail.place.label }
+  }
+  const bogota = /[\s,-]+bogot[aá](\s+d\.?\s?c\.?)?\s*$/i.exec(text)
+  if (bogota) return { address: text.slice(0, bogota.index).trim(), city: BOGOTA.label }
+  return { address: text, city: "" }
+}

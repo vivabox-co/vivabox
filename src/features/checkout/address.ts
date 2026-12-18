@@ -72,3 +72,29 @@ export function deliveryDetails({ complement, barrio, notes }: { complement: str
     .filter(Boolean)
     .join(" · ")
 }
+
+// Las vías del selector. Las más largas primero: « Avenida Calle » antes que « Avenida ».
+export const STREET_TYPES = ["Calle", "Carrera", "Avenida", "Avenida Calle", "Avenida Carrera", "Diagonal", "Transversal", "Circular"] as const
+export type StreetType = (typeof STREET_TYPES)[number]
+
+export type StreetParts = { via: StreetType; first: string; cross: string; plate: string }
+
+export const EMPTY_STREET: StreetParts = { via: "Calle", first: "", cross: "", plate: "" }
+
+// Lo que escribe la persona en los cuatro campos. null mientras falte algo o no se entienda:
+// solo se guarda una dirección completa y en formato.
+export function composeStreet({ via, first, cross, plate }: StreetParts): string | null {
+  if (!first.trim() || !cross.trim() || !plate.trim()) return null
+  const parsed = parseStreet(`${via} ${first.trim()} # ${cross.trim()}-${plate.trim()}`)
+  return parsed && !parsed.rest ? parsed.line : null
+}
+
+// Inverso de composeStreet, para mostrar una dirección ya guardada.
+export function splitStreet(address: string): StreetParts | null {
+  const parsed = parseStreet(address)
+  if (!parsed || parsed.rest) return null
+  const via = [...STREET_TYPES].sort((a, b) => b.length - a.length).find((v) => parsed.line.startsWith(`${v} `))
+  if (!via) return null
+  const match = /^(.+?) # (.+)-(.+)$/.exec(parsed.line.slice(via.length + 1))
+  return match ? { via, first: match[1], cross: match[2], plate: match[3] } : null
+}

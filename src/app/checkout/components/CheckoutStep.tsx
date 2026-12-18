@@ -124,6 +124,7 @@ export default function CheckoutStep({ box }: Props) {
   const city = useCheckoutStore(s => s.city)
   const addressExtra = useCheckoutStore(s => s.addressExtra)
   const setAddressInfo = useCheckoutStore(s => s.setAddressInfo)
+  const setAddressArea = useCheckoutStore(s => s.setAddressArea)
   const addressComplement = useCheckoutStore(s => s.addressComplement)
   const addressBarrio = useCheckoutStore(s => s.addressBarrio)
 
@@ -422,7 +423,17 @@ export default function CheckoutStep({ box }: Props) {
     setRecipientInfo({ name: recipientName, phone: recipientPhone, ...patch })
   const addressFields = (
     <>
-      <CityField value={city} quantity={quantity} onChange={(next) => setAddressInfo({ address, city: next, addressExtra })} />
+      <CityField
+        value={city}
+        quantity={quantity}
+        address={address}
+        onChange={(next) => setAddressInfo({ address, city: next, addressExtra })}
+        onMoveAddress={(nextAddress, nextCity) => {
+          const tidy = standardizeAddress(nextAddress, addressComplement)
+          setAddressInfo({ address: tidy.address, city: nextCity, addressExtra })
+          if (tidy.complement !== addressComplement) setAddressArea({ complement: tidy.complement, barrio: addressBarrio })
+        }}
+      />
       <AddressFields />
     </>
   )

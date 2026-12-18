@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { MUNICIPIOS_BY_DEPARTMENT } from "@/data/municipios"
-import { deliveryZoneFor, resolveCity, suggestPlaces } from "./location"
+import { deliveryZoneFor, looksLikeAddress, resolveCity, splitAddressFromCity, suggestPlaces } from "./location"
 
 describe("municipality data", () => {
   it("has the 116 municipalities of Cundinamarca and keeps Bogotá apart", () => {
@@ -69,5 +69,28 @@ describe("suggestPlaces", () => {
   it("stays short and waits for two letters", () => {
     expect(suggestPlaces("a")).toEqual([])
     expect(suggestPlaces("san").length).toBe(6)
+  })
+})
+
+describe("looksLikeAddress", () => {
+  it.each(["Avenida Calle 26 # 19B- 95", "Carrera 71D # 1-14 Sur", "Cra 7 No. 45-10", "cl 80 12 34", "Diagonal 40 A 12-3"])(
+    "recognises %s",
+    (v) => expect(looksLikeAddress(v)).toBe(true)
+  )
+  it.each(["Bogotá", "Chía", "Calle Larga", "Avenida Boyacá", "", null])("ignores %s", (v) =>
+    expect(looksLikeAddress(v)).toBe(false)
+  )
+})
+
+describe("splitAddressFromCity", () => {
+  it("keeps the whole text as address when no city is written", () => {
+    expect(splitAddressFromCity("Avenida Calle 26 # 19B- 95")).toEqual({ address: "Avenida Calle 26 # 19B- 95", city: "" })
+  })
+  it("takes the city when it is written after a comma", () => {
+    expect(splitAddressFromCity("Calle 26 # 19-95, Bogotá")).toEqual({ address: "Calle 26 # 19-95", city: "Bogotá" })
+    expect(splitAddressFromCity("Carrera 5 # 10-20, Chía")).toEqual({ address: "Carrera 5 # 10-20", city: "Chía, Cundinamarca" })
+  })
+  it("takes Bogotá written at the end without a comma", () => {
+    expect(splitAddressFromCity("Calle 26 # 19-95 Bogotá D.C.")).toEqual({ address: "Calle 26 # 19-95", city: "Bogotá" })
   })
 })

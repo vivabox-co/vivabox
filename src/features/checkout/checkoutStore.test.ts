@@ -32,7 +32,7 @@ describe("checkout store — pricing is invalidated whenever the order changes",
     ["the quantity", () => state().setQuantity(3)],
     ["the delivery method", () => state().setDeliveryMethod("digital")],
     ["same-day delivery", () => state().setSameDay(true)],
-    ["the delivery zone", () => state().setAddressInfo({ address: "", city: "Bogotá", addressExtra: "" })],
+    ["the delivery zone", () => state().setAddressInfo({ address: "", city: "Chía", addressExtra: "" })],
   ])("clears the server price when %s changes, so a stale total can never be paid", (_label, change) => {
     state().setPricing(pricing)
     expect(state().pricing).not.toBeNull()
@@ -44,7 +44,7 @@ describe("checkout store — pricing is invalidated whenever the order changes",
   it("keeps the price when only buyer or address details change", () => {
     state().setPricing(pricing)
     state().setBuyer({ name: "Ana", phone: "1", email: "a@b.co" })
-    state().setAddressInfo({ address: "x", city: "y", addressExtra: "" })
+    state().setAddressInfo({ address: "x", city: "Bogotá", addressExtra: "" })
     expect(state().pricing).toEqual(pricing)
   })
 

@@ -5,14 +5,17 @@ import { MessageCircle } from "lucide-react"
 
 import { FREE_DELIVERY_MIN_BOXES, OUT_OF_ZONE_MESSAGE, deliveryPriceFor, isBulkOrder, needsDeliveryQuote } from "@/features/checkout/delivery"
 import { FREE_DAYS_LABEL } from "@/features/checkout/freeDelivery"
-import { resolveCity, suggestPlaces, type Place } from "@/features/checkout/location"
+import { looksLikeAddress, resolveCity, splitAddressFromCity, suggestPlaces, type Place } from "@/features/checkout/location"
 import { formatPrice } from "@/utils/formatPrice"
 import { whatsappLink } from "@/utils/whatsappLink"
 
 type Props = {
   value: string
   quantity: number
+  // Dirección ya escrita en su campo; si está vacío, una dirección puesta aquí se le pasa.
+  address?: string
   onChange: (value: string) => void
+  onMoveAddress?: (address: string, city: string) => void
 }
 
 function HelpLink({ message }: { message: string }) {
@@ -29,16 +32,18 @@ function HelpLink({ message }: { message: string }) {
   )
 }
 
-export default function CityField({ value, quantity, onChange }: Props) {
+export default function CityField({ value, quantity, address = "", onChange, onMoveAddress }: Props) {
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [active, setActive] = useState(-1)
+  const [moved, setMoved] = useState(false)
 
   const result = resolveCity(value)
   const place = result.status === "found" ? result.place : null
   const suggestions = suggestPlaces(value)
   // Nada que sugerir cuando el texto ya es exactamente la única opción.
   const settled = suggestions.length === 1 && suggestions[0].label === value
+  const isAddress = looksLikeAddress(value)
   const open = focused && !dismissed && suggestions.length > 0 && !settled
 
   function choose(next: Place) {
@@ -79,10 +84,17 @@ export default function CityField({ value, quantity, onChange }: Props) {
             onChange(e.target.value)
             setDismissed(false)
             setActive(-1)
+            setMoved(false)
           }}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false)
+            if (isAddress && onMoveAddress && !address.trim()) {
+              const split = splitAddressFromCity(value)
+              onMoveAddress(split.address, split.city)
+              setMoved(true)
+              return
+            }
             if (place && place.label !== value) onChange(place.label)
           }}
           onKeyDown={handleKeyDown}
@@ -142,7 +154,24 @@ export default function CityField({ value, quantity, onChange }: Props) {
         {!open && result.status === "ambiguous" && (
           <p className="text-accent-red">Hay varios lugares con ese nombre. Vuelve al campo y elige el tuyo en la lista.</p>
         )}
-        {!open && result.status === "unknown" && (
+        {moved && !value.trim() && (
+          <p>
+            Esa es tu dirección: ya la pasamos al campo «Dirección». ¿En qué ciudad queda?{" "}
+            <button
+              type="button"
+              onClick={() => { onChange("Bogotá"); setMoved(false) }}
+              className="font-semibold text-ink underline underline-offset-2"
+            >
+              Es en Bogotá
+            </button>
+          </p>
+        )}
+        {!open && isAddress && result.status !== "found" && (
+          <p>
+            Parece una dirección. Aquí va solo la ciudad (por ejemplo, Bogotá); la dirección va en el campo de abajo.
+          </p>
+        )}
+        {!open && !isAddress && result.status === "unknown" && (
           <div className="space-y-1">
             <p className="text-accent-red">No reconocemos esa ciudad. Revisa cómo está escrita y elígela en la lista.</p>
             <p>
