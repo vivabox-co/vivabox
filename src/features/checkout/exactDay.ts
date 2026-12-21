@@ -1,5 +1,5 @@
 // Opción « Otra fecha » : el comprador elige la fecha de entrega, desde mañana
-// y hasta 30 días. Hábil = lunes a sábado sin festivos. Fuente única de verdad:
+// y hasta 90 días. Hábil = lunes a sábado sin festivos. Fuente única de verdad:
 // checkout, api/checkout/start y los correos.
 
 import { bogotaClock, isWorkingDay } from "./sameDay"
@@ -11,7 +11,7 @@ export const EXACT_DAY_EXTRA_COP = 5900
 // Valor guardado en ventas.delivery_speed ; la fecha va en ventas.delivery_date.
 export const EXACT_DAY_SPEED = "exact_day"
 
-const MAX_CALENDAR_DAYS = 30
+const MAX_CALENDAR_DAYS = 90
 
 const isoOf = (date: Date) => date.toISOString().slice(0, 10)
 
