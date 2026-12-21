@@ -10,8 +10,8 @@ describe("exactDayOptions", () => {
   it("skips holidays", () => {
     expect(exactDayOptions(thursday)).not.toContain("2026-12-08")
   })
-  it("stops 30 days ahead", () => {
-    expect(exactDayOptions(thursday).at(-1)).toBe("2026-12-26")
+  it("stops 90 days ahead", () => {
+    expect(exactDayOptions(thursday).at(-1)).toBe("2027-02-24")
   })
   it("counts from the Bogotá date, whatever the hour", () => {
     expect(exactDayOptions(new Date("2026-11-27T03:00:00Z"))[0]).toBe("2026-11-27") // 22:00 del jueves
