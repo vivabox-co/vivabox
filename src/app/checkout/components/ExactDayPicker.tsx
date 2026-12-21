@@ -73,10 +73,12 @@ export default function ExactDayPicker({ dates, value, onChange, isFree }: Props
               onClick={() => onChange(date)}
               className={`h-10 rounded-[10px] text-[13px] font-semibold transition-colors ${
                 value === date
-                  ? "bg-primary text-white"
+                  ? free
+                    ? "bg-green-700 text-white"
+                    : "bg-primary text-white"
                   : free
                     ? "bg-green-100 text-green-800 hover:bg-green-200"
-                    : "text-ink hover:bg-primary/10"
+                    : "border border-ink/10 text-ink hover:bg-primary/10"
               }`}
             >
               {day}
@@ -85,7 +87,12 @@ export default function ExactDayPicker({ dates, value, onChange, isFree }: Props
         })}
       </div>
 
-      {isFree && <p className="text-xs text-green-700">En verde: envío gratis</p>}
+      {isFree && (
+        <p className="flex items-center gap-1.5 text-xs text-[#6B6B6B]">
+          <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-[3px] bg-green-500" />
+          Envío gratis en Bogotá
+        </p>
+      )}
     </div>
   )
 }
