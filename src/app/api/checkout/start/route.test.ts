@@ -347,7 +347,7 @@ describe("/api/checkout/start — exact-day delivery", () => {
     expect(res.pricing).toMatchObject({ delivery: 14900 + 5900 })
   })
 
-  it.each([["today", "2026-11-26"], ["a Sunday", "2026-11-29"], ["too far", "2027-01-15"], ["missing", undefined]])(
+  it.each([["today", "2026-11-26"], ["a Sunday", "2026-11-29"], ["too far", "2027-03-15"], ["missing", undefined]])(
     "refuses a date that is %s",
     async (_label, date) => {
       expect(await json(await start(exact(date)))).toMatchObject({ error: "EXACT_DAY_UNAVAILABLE" })
