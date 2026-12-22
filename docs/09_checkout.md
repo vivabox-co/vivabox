@@ -224,7 +224,8 @@ checkout UI and `POST /api/checkout/start`.
 
 **Bogotá has no paid standard delivery** (`freeDelivery.ts`): the default option
 is free on the next Tuesday or Friday run (same day if ordered before 11:00
-a. m.; 11:30 tolerance on payment). A holiday Friday moves the run to Thursday; a
+a. m.; 11:30 tolerance on payment; on 24 December 2026 only: 12:00, and 12:30
+on payment). A holiday Friday moves the run to Thursday; a
 holiday Tuesday has no run. $9.900 remains the base of the paid
 Bogotá options. An exact day falling on a run date is free; "Hoy mismo" is
 closed when the free run already arrives today. The free run is stored as

@@ -18,6 +18,10 @@ export const FREE_RUN_SPEED = "free_run"
 const CUTOFF_MINUTES = 11 * 60
 export const FREE_RUN_PAID_CUTOFF_MINUTES = 11 * 60 + 30
 
+// Minutos extra sobre la hora límite en fechas puntuales: el 24 de diciembre se
+// recibe hasta mediodía (pago confirmado hasta las 12:30).
+const LATE_CUTOFF_MINUTES: Record<string, number> = { "2026-12-24": 60 }
+
 const TUESDAY = 2
 const THURSDAY = 4
 const FRIDAY = 5
@@ -46,7 +50,8 @@ function bogotaToday(now: Date): string {
 // Fecha de la próxima ruta gratis para un pedido hecho (o pagado) en `now`.
 export function nextFreeRun(now: Date = new Date(), cutoffMinutes = CUTOFF_MINUTES): string {
   const today = bogotaToday(now)
-  let date = bogotaClock(now).minutes < cutoffMinutes ? today : addDays(today, 1)
+  const cutoff = cutoffMinutes + (LATE_CUTOFF_MINUTES[today] ?? 0)
+  let date = bogotaClock(now).minutes < cutoff ? today : addDays(today, 1)
   while (!isFreeRunDate(date)) date = addDays(date, 1)
   return date
 }
