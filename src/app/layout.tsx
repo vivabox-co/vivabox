@@ -6,6 +6,7 @@ import RouteLoaderOverlay from "@/components/ui/RouteLoaderOverlay";
 import { ConsentDefaultScript } from "@/components/analytics/ConsentDefault";
 import { GoogleTagManagerScript, GoogleTagManagerNoscript } from "@/components/analytics/GoogleTagManager";
 import CookieConsent from "@/features/consent/CookieConsent";
+import HolidayPopup from "@/features/holiday-popup/HolidayPopup";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -42,6 +43,7 @@ export default function RootLayout({
         <RouteLoaderOverlay />
         {children}
         <CookieConsent />
+        <HolidayPopup />
       </body>
     </html>
   );
