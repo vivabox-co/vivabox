@@ -4,18 +4,18 @@ import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 
 import PopupCard from "./PopupCard"
-import { holidayPhase, isPopupPath, type HolidayPhase } from "./rules"
+import { canReopen, holidayPhase, isPopupPath, type HolidayPhase } from "./rules"
 
 // El tiempo que se va la pantalla de carga.
 const DELAY_MS = 900
-// Una vez cerrada, no vuelve ; el mensaje de la box virtual cuenta aparte.
+// Cada mensaje recuerda cuándo se cerró ; el de la box virtual cuenta aparte.
 const storageKey = (phase: HolidayPhase) => `vb-popup-navidad-${phase}`
 
-function wasClosed(phase: HolidayPhase) {
+function closedAt(phase: HolidayPhase) {
   try {
-    return localStorage.getItem(storageKey(phase)) === "1"
+    return localStorage.getItem(storageKey(phase))
   } catch {
-    return false
+    return null
   }
 }
 
@@ -27,7 +27,7 @@ export default function HolidayPopup() {
   useEffect(() => {
     const timer = setTimeout(() => {
       const current = holidayPhase(new Date())
-      setPhase(current && !wasClosed(current) ? current : null)
+      setPhase(current && canReopen(closedAt(current), new Date()) ? current : null)
     }, DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
@@ -35,7 +35,7 @@ export default function HolidayPopup() {
   const close = () => {
     if (phase) {
       try {
-        localStorage.setItem(storageKey(phase), "1")
+        localStorage.setItem(storageKey(phase), String(Date.now()))
       } catch {}
     }
     setPhase(null)

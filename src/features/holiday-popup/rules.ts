@@ -23,6 +23,16 @@ export function holidayPhase(now: Date): HolidayPhase | null {
   return time < VIRTUAL_ENDS ? "virtual" : null
 }
 
+// Cerrada, vuelve a las 12 horas: un clic reflejo o un olvido no la pierden.
+const REOPEN_AFTER_MS = 12 * 60 * 60 * 1000
+
+// `closedAt` es lo guardado en el navegador (milisegundos). El antiguo valor "1"
+// cuenta como cerrada hace mucho.
+export function canReopen(closedAt: string | null, now: Date): boolean {
+  if (!closedAt) return true
+  return now.getTime() - Number(closedAt) >= REOPEN_AFTER_MS
+}
+
 export function isPopupPath(pathname: string): boolean {
   return !HIDDEN_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
 }
