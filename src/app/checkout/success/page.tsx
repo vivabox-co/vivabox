@@ -399,7 +399,7 @@ function SuccessPageContent() {
         </h2>
         <p className="text-sm text-[#6B6B6B]">Te recomendamos escribir tu mensaje antes de enviarlo.</p>
       </div>
-      <GiftList quantity={quantity} links={readyLinks} />
+      <GiftList ventaId={ventaId} quantity={quantity} links={readyLinks} />
     </section>
   )
   const closing = (
@@ -463,7 +463,7 @@ function SuccessPageContent() {
     return (
       <>
         <CheckoutProgress current="enviar" completed={payment === "paid"} />
-        <GiftReady paid={payment === "paid"} reference={reference} quantity={quantity} links={readyLinks} messages={savedCards} />
+        <GiftReady paid={payment === "paid"} reference={reference} ventaId={ventaId} quantity={quantity} links={readyLinks} messages={savedCards} />
       </>
     )
   }

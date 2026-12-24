@@ -9,7 +9,7 @@ import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunVenta } from "@/feature
 import { LARGE_ORDER_ESTIMATE, LOGO_ORDER_ESTIMATE, isLargeOrder, isLogoVenta, logoDetails } from "@/features/checkout/delivery"
 import { paymentReference } from "@/services/manualPayment"
 import { ensureDigitalGifts, type GiftLink } from "@/features/checkout/digitalGifts"
-import { giftLabel, giftShareHref } from "@/features/checkout/giftShare"
+import { giftLabel, giftPrintPath, giftShareHref } from "@/features/checkout/giftShare"
 
 // Emails transactionnels envoyés à l'ACHETEUR (ceux de services/email.ts vont
 // à l'équipe). Moments du parcours :
@@ -192,7 +192,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []
           // Un correo no puede copiar al portapapeles: la página tiene el botón.
           copyHref: `${SITE_URL}/checkout/success?ventaId=${venta.id}&enviar=1`,
           // PDF generado al abrirlo: lleva el nombre y el mensaje ya guardados.
-          printHref: `${SITE_URL}/api/checkout/regalos/pdf?ventaId=${venta.id}&n=${i + 1}`,
+          printHref: `${SITE_URL}${giftPrintPath(venta.id, i)}`,
         })),
         rows: summaryRows(venta),
         cta: { label: "Escribir mi mensaje y enviar", href: `${SITE_URL}/checkout/success?ventaId=${venta.id}` },

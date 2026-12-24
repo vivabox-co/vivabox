@@ -621,8 +621,8 @@ mensaje ya guardado), y van encima de la carta. Con varios regalos: "El mismo
 mensaje para los N" (por defecto, nombres opcionales) o "Un mensaje distinto para
 cada uno" (nombre obligatorio, se cambia de persona con botones).
 
-**Vivabox digital para imprimir:** el correo "Pago confirmado" trae un botón
-"Imprimir" por regalo → `/api/checkout/regalos/pdf?ventaId=…&n=1` (sin `n`, todos
+**Vivabox digital para imprimir:** el correo "Pago confirmado" y la página de
+los links (`/checkout/success`) traen un botón "Imprimir" por regalo → `/api/checkout/regalos/pdf?ventaId=…&n=1` (sin `n`, todos
 los regalos, una hoja Carta cada uno). El PDF se genera al abrirlo, con el nombre
 y el mensaje guardados en ese momento; por eso es un enlace y no un adjunto: el
 correo sale antes de que exista el mensaje. La parte fija de la hoja se regenera
