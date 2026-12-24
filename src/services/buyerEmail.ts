@@ -73,8 +73,8 @@ type Content = {
   paragraphs: string[]
   rows: [label: string, value: string][]
   cta?: { label: string; href: string }
-  // Links de regalo, cada uno con sus botones "Enviar por WhatsApp" y "Copiar link".
-  gifts?: { label: string; url: string; shareHref: string; copyHref: string }[]
+  // Links de regalo, cada uno con sus botones "Enviar por WhatsApp", "Copiar link" e "Imprimir".
+  gifts?: { label: string; url: string; shareHref: string; copyHref: string; printHref: string }[]
   // Dernière ligne, sous le bouton ; remplace alors le pied « ¿Dudas? ».
   closing?: string
 }
@@ -183,6 +183,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []
             ? "Cada Vivabox tiene su propio link. Escribe tu mensaje y envía cada link por WhatsApp a quien quieras sorprender."
             : "Escribe tu mensaje y envía el link por WhatsApp a quien quieras sorprender.",
           "No abras ni actives el link tú: es para quien recibe el regalo.",
+          `¿Prefieres entregarla en la mano? Guarda primero tu mensaje y después toca «Imprimir»: ${several ? "cada hoja sale" : "la hoja sale"} con tu mensaje, el código y el QR.`,
         ],
         gifts: links.map((link, i) => ({
           label: giftLabel(link, i, links.length),
@@ -190,6 +191,8 @@ function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []
           shareHref: giftShareHref(link),
           // Un correo no puede copiar al portapapeles: la página tiene el botón.
           copyHref: `${SITE_URL}/checkout/success?ventaId=${venta.id}&enviar=1`,
+          // PDF generado al abrirlo: lleva el nombre y el mensaje ya guardados.
+          printHref: `${SITE_URL}/api/checkout/regalos/pdf?ventaId=${venta.id}&n=${i + 1}`,
         })),
         rows: summaryRows(venta),
         cta: { label: "Escribir mi mensaje y enviar", href: `${SITE_URL}/checkout/success?ventaId=${venta.id}` },
@@ -265,6 +268,7 @@ function renderHtml(greeting: string, content: Content) {
         <p style="margin:4px 0 4px;font-size:12px;color:#6B6B6B;word-break:break-all">${escapeHtml(gift.url)}</p>
         ${button(gift.shareHref, "Enviar por WhatsApp", "background:#152F40;color:#FFFFFF;border:1px solid #152F40")}
         ${button(gift.copyHref, "Copiar link", "background:#FFFFFF;color:#152F40;border:1px solid #D9D3CA")}
+        ${button(gift.printHref, "Imprimir", "background:#FFFFFF;color:#152F40;border:1px solid #D9D3CA")}
       </div>`)
     .join("")
 
@@ -296,7 +300,7 @@ function renderText(greeting: string, content: Content) {
     "",
     ...content.paragraphs.flatMap(p => [p, ""]),
     ...(content.cta ? [`${content.cta.label}: ${content.cta.href}`, ""] : []),
-    ...(content.gifts ?? []).flatMap(gift => [gift.label, gift.url, `Enviar por WhatsApp: ${gift.shareHref}`, `Copiar link: ${gift.copyHref}`, ""]),
+    ...(content.gifts ?? []).flatMap(gift => [gift.label, gift.url, `Enviar por WhatsApp: ${gift.shareHref}`, `Copiar link: ${gift.copyHref}`, `Imprimir: ${gift.printHref}`, ""]),
     ...content.rows.map(([label, value]) => `${label}: ${value}`),
     ...(content.rows.length ? [""] : []),
     content.closing ?? "¿Dudas? Responde este correo o escríbenos por WhatsApp.",

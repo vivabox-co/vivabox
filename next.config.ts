@@ -26,6 +26,10 @@ const contentSecurityPolicyReportOnly = [
 const nextConfig: NextConfig = {
   // Ne pas annoncer le framework.
   poweredByHeader: false,
+  // Plantilla y fuentes del PDF para imprimir, leídas con fs al generarlo.
+  outputFileTracingIncludes: {
+    "/api/checkout/regalos/pdf": ["./src/features/regalo-pdf/assets/*.{pdf,ttf}"],
+  },
   images: {
     remotePatterns: [
       {

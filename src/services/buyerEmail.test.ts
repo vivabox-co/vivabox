@@ -219,6 +219,16 @@ describe("sendBuyerEmail — Vivabox digital", () => {
     expect(html).toContain(`/checkout/success?ventaId=${base.id}&amp;enviar=1`)
   })
 
+  it("gives each gift its own printable version", async () => {
+    ensure.mockResolvedValue({ ok: true, digital: true, paid: true, quantity: 2, links })
+    await sendBuyerEmail(digital(), base.id as string, "paid")
+    const { html, text } = send.mock.calls[0][0]
+    for (const n of [1, 2]) {
+      expect(html).toContain(`https://www.vivabox.com.co/api/checkout/regalos/pdf?ventaId=${base.id}&amp;n=${n}"`)
+      expect(text).toContain(`Imprimir: https://www.vivabox.com.co/api/checkout/regalos/pdf?ventaId=${base.id}&n=${n}`)
+    }
+  })
+
   it.each([
     ["the links could not be created", { ok: false, error: "SERVER_ERROR" }],
     ["there are no links", { ok: true, digital: true, paid: true, quantity: 2, links: [] }],
