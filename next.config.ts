@@ -77,6 +77,14 @@ const nextConfig: NextConfig = {
         destination: "/checkout/:slug",
         permanent: true,
       },
+      // Pas de liste de box : les boutons de repli du paiement (« Volver a las
+      // Vivabox », panier vide) pointent vers /cajas. Temporaire, au cas où une
+      // liste existerait un jour.
+      {
+        source: "/cajas",
+        destination: "/cajas/vivabox",
+        permanent: false,
+      },
     ];
   },
 };
