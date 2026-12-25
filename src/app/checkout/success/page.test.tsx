@@ -545,6 +545,7 @@ describe("success page — Vivabox digital", () => {
     const share = await screen.findByRole("link", { name: /Enviar por WhatsApp/ })
     expect(decodeURIComponent(share.getAttribute("href")!)).toContain(links[0].url)
     expect(screen.getByText("Camila")).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Imprimir: Camila" }).getAttribute("href")).toBe(`/api/checkout/regalos/pdf?ventaId=${VENTA}&n=1`)
   })
 
   it("shows no link while a transfer is still under review", async () => {

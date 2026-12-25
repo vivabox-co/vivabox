@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, Clock, Copy, Gift, Loader2, Mail } from "lucide-react"
+import { ArrowRight, Check, Clock, Copy, Gift, Loader2, Mail, Printer } from "lucide-react"
 import type { GiftLink } from "@/features/checkout/digitalGifts"
-import { giftShareHref } from "@/features/checkout/giftShare"
+import { giftPrintPath, giftShareHref } from "@/features/checkout/giftShare"
 import { MESSAGE_MAX_LENGTH, signatureText } from "@/features/checkout/personalMessage"
 import GiftLetterPreview from "./GiftLetterPreview"
 
@@ -22,14 +22,15 @@ function WhatsAppIcon() {
 }
 
 type ListProps = {
+  ventaId: string
   quantity: number
   // null: todavía no existen (pago en revisión) o no han llegado.
   links: GiftLink[] | null
   messages?: GiftMessage[] | null
 }
 
-// Una fila por regalo: para quién, su mensaje, copiar y enviar.
-export function GiftList({ quantity, links, messages }: ListProps) {
+// Una fila por regalo: para quién, su mensaje, imprimir, copiar y enviar.
+export function GiftList({ ventaId, quantity, links, messages }: ListProps) {
   const [copied, setCopied] = useState<string | null>(null)
   const [openIndex, setOpenIndex] = useState<number | null>(null)
 
@@ -55,7 +56,7 @@ export function GiftList({ quantity, links, messages }: ListProps) {
         const open = openIndex === i
         return (
           <li key={link?.url ?? i} className="vb-card p-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               <span className="w-11 h-11 shrink-0 rounded-full bg-[#FFE4C7] text-[#8A4300] flex items-center justify-center font-semibold" aria-hidden="true">
                 {person ? Array.from(person)[0].toLocaleUpperCase("es") : <Gift size={19} strokeWidth={2} />}
               </span>
@@ -74,6 +75,16 @@ export function GiftList({ quantity, links, messages }: ListProps) {
               </div>
               {link ? (
                 <>
+                  <a
+                    href={giftPrintPath(ventaId, i)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Imprimir: ${name}`}
+                    title="Imprimir"
+                    className={`${round} bg-[#FFF4EC] text-[#152F40] hover:bg-[#FFE8D5]`}
+                  >
+                    <Printer size={19} strokeWidth={2} />
+                  </a>
                   <button
                     type="button"
                     onClick={() => copy(link.url)}
@@ -96,6 +107,9 @@ export function GiftList({ quantity, links, messages }: ListProps) {
                 </>
               ) : (
                 <>
+                  <button type="button" disabled aria-label={`Imprimir: ${name}`} className={`${round} bg-[#FFF4EC] text-[#152F40] opacity-40 cursor-not-allowed`}>
+                    <Printer size={19} strokeWidth={2} />
+                  </button>
                   <button type="button" disabled aria-label={`Copiar link de ${name}`} className={`${round} bg-[#FFF4EC] text-[#152F40] opacity-40 cursor-not-allowed`}>
                     <Copy size={19} strokeWidth={2} />
                   </button>
@@ -145,7 +159,7 @@ export default function GiftReady({ paid, reference, ...list }: ListProps & { pa
           </>
         ) : links ? (
           <p className="text-sm text-[#6B6B6B]">
-            {several ? "Envía cada link a su persona." : "Envíalo por WhatsApp o copia el link."}
+            {several ? "Envía cada link a su persona o imprime cada regalo." : "Envíalo por WhatsApp, copia el link o imprímelo."}
           </p>
         ) : (
           <p className="text-sm text-[#6B6B6B]" role="status">
