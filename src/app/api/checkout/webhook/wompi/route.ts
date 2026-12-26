@@ -3,14 +3,12 @@ import { getSupabase } from "@/services/supabase"
 import { checksumMatches, computeEventChecksum, sandboxPaymentsBlocked } from "@/services/wompi"
 import { finalizeVentaPayment } from "@/features/checkout/finalizeVentaPayment"
 import { sendPaymentFailedAlertEmail } from "@/services/email"
-import { finalizeBookingSurplusPayment } from "@/features/checkout/finalizeBookingSurplusPayment"
+import { BOOKING_SURPLUS_PREFIX, finalizeBookingSurplusPayment } from "@/features/checkout/finalizeBookingSurplusPayment"
 
 // Reference des paiements de "personas extra" démarrés depuis vivabox-appben
 // (autre repo, même comercio Wompi — un seul events URL possible par
 // comercio, donc ce webhook doit distinguer les deux cas). Voir
 // vivabox-appben/lib/utils/bookingSurplusReference.ts.
-const BOOKING_SURPLUS_PREFIX = "booking-surplus-"
-
 // Certains outils (dont, semble-t-il, le formulaire "URL de Eventos" du
 // Dashboard Wompi) font un GET de vérification avant d'enregistrer l'URL —
 // sans ce handler, Next.js répond 405 et l'enregistrement échoue côté Wompi.
@@ -85,11 +83,21 @@ export async function POST(req: Request) {
     const supabase = getSupabase()
 
     if (reference.startsWith(BOOKING_SURPLUS_PREFIX)) {
-      const bookingId = reference.slice(BOOKING_SURPLUS_PREFIX.length)
-      const result = await finalizeBookingSurplusPayment(supabase, bookingId)
+      const requestId = reference.slice(BOOKING_SURPLUS_PREFIX.length)
+      const result = await finalizeBookingSurplusPayment(supabase, requestId, {
+        amountInCents: transaction.amount_in_cents,
+        currency: transaction.currency,
+        transactionId: transaction.id,
+      })
+
+      if (!result.ok && result.error !== "SERVER_ERROR") {
+        // Définitif (demande inconnue, montant différent) : déjà logué, un
+        // nouvel essai de Wompi n'y changerait rien.
+        return NextResponse.json({ ok: true, ignored: true })
+      }
 
       if (!result.ok) {
-        console.error(`WOMPI WEBHOOK: booking surplus finalize failed for booking=${bookingId}`, result.error)
+        console.error(`WOMPI WEBHOOK: booking surplus finalize failed for request=${requestId}`, result.error)
         return NextResponse.json({ ok: false, error: result.error }, { status: 500 })
       }
 
