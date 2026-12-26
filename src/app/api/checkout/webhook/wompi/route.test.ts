@@ -9,7 +9,7 @@ const { finalizeVentaPayment, finalizeBookingSurplusPayment, sendPaymentFailedAl
 
 vi.mock("@/services/supabase", () => ({ getSupabase: () => ({}) }))
 vi.mock("@/features/checkout/finalizeVentaPayment", () => ({ finalizeVentaPayment }))
-vi.mock("@/features/checkout/finalizeBookingSurplusPayment", () => ({ finalizeBookingSurplusPayment }))
+vi.mock("@/features/checkout/finalizeBookingSurplusPayment", () => ({ BOOKING_SURPLUS_PREFIX: "booking-surplus-", finalizeBookingSurplusPayment }))
 vi.mock("@/services/email", () => ({ sendPaymentFailedAlertEmail }))
 
 import { POST } from "./route"
@@ -132,8 +132,15 @@ describe("Wompi webhook", () => {
   it("routes booking-surplus references to the surplus finalizer", async () => {
     const res = await post(signedEvent({ ...approved, reference: "booking-surplus-b42" }))
     expect(res.status).toBe(200)
-    expect(finalizeBookingSurplusPayment).toHaveBeenCalledWith({}, "b42")
+    expect(finalizeBookingSurplusPayment).toHaveBeenCalledWith({}, "b42", { amountInCents: 5990000, currency: "COP", transactionId: "tx-1" })
     expect(finalizeVentaPayment).not.toHaveBeenCalled()
+  })
+
+  it("stops Wompi retries on a definitive surplus error, but not on a server error", async () => {
+    finalizeBookingSurplusPayment.mockResolvedValue({ ok: false, error: "AMOUNT_MISMATCH" })
+    expect((await post(signedEvent({ ...approved, reference: "booking-surplus-b42" }))).status).toBe(200)
+    finalizeBookingSurplusPayment.mockResolvedValue({ ok: false, error: "SERVER_ERROR" })
+    expect((await post(signedEvent({ ...approved, reference: "booking-surplus-b42" }))).status).toBe(500)
   })
 
   it("alerts the team on a declined payment but finalizes nothing", async () => {
