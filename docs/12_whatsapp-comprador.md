@@ -27,7 +27,6 @@ Accorder les verbes au nombre de Vivabox (llega ou llegan, salió ou salieron).
 
 | Étape | Quand | Texte |
 |---|---|---|
-| Virement signalé | Clic sur « Ya hice el pago » | Hola {nombre}, hablas con Franko de Vivabox. Recibimos tu aviso de pago por {total}. Lo estamos revisando en el banco y te confirmo por aquí apenas lo veamos. |
 | Paiement confirmé, physique, jour prévu | Paiement validé | Hola {nombre}, hablas con Franko de Vivabox. Tu pago quedó confirmado. Gracias por regalar Vivabox. Ya estamos preparando {cosa}. Llega el {dia} y te escribo esa mañana. |
 | Paiement confirmé, physique, sans jour | Paiement validé | Même début, puis : Te aviso por aquí cuando salga. |
 | Paiement confirmé, digital | Paiement validé | Hola {nombre}, hablas con Franko de Vivabox. Tu pago quedó confirmado. Gracias por tu compra. El link de tu regalo ya está en tu correo. Ahí escribes tu mensaje y lo envías cuando quieras. Si no ves el correo, respóndeme aquí. |
@@ -40,6 +39,8 @@ Accorder les verbes au nombre de Vivabox (llega ou llegan, salió ou salieron).
 | Pas encore activée, pour soi | Un rappel avant la fin des 6 mois | Hola {nombre}. Tu Vivabox todavía no se ha activado. Tienes hasta el {vence}. Te ayudo a elegir una experiencia? |
 
 « Gracias por regalar Vivabox » s'emploie quand la personne qui reçoit est connue, sinon « Gracias por tu compra ».
+
+Pas de WhatsApp quand l'acheteur signale son virement (« Ya hice el pago ») : l'e-mail suffit (choix de Gautier, 30 déc. 2026).
 
 ## Messages en un clic
 
@@ -54,5 +55,4 @@ Une personne relit et envoie.
 
 ## Encore à confirmer par Gautier
 
-- Virement signalé : WhatsApp automatique ou e-mail seulement.
 - Lien de suivi dans le premier WhatsApp.
