@@ -964,3 +964,12 @@ End of document.
 - Pas de colonne dans `ventas` : `delivery_detalles` commence par `[CON LOGO]`.
 - Ni ruta de martes/viernes, ni « Hoy mismo », ni « Otra fecha » ; délai annoncé : « máximo 10 días ».
 - Le logo n'est pas téléversé : le client l'envoie par WhatsApp.
+
+## Página del pedido (`/pedido/[id]`)
+
+Lo que ve el comprador entre el pago y la entrega. Link privado: `/pedido/<id completo de la venta>`, nunca la referencia corta. Está en los correos « pago confirmado » y « ya salió » y en la confirmación del pago. Solo cajas físicas pagadas ; lo demás va a `/checkout/success`.
+
+- **Etapas**: pago (`paid_at`), preparación (`prepared_at`), en camino (`shipped_at`), entregada (`received_status = received`). Nada que escribir a mano: es lo que el equipo ya marca.
+- **Fecha**: siempre un día o una ventana, nunca una hora (salvo « hoy, antes de las 8:00 p. m. »). Mismas reglas que el checkout y los correos ; todo el cálculo está en `src/features/order-tracking/orderTracking.ts`.
+- **« Todavía no ha llegado »**: aparece al día siguiente de la fecha prometida. Envía un correo al equipo y no escribe nada en la base ; el estado « En revisión » queda en el navegador del comprador durante 3 días.
+- **Nunca mostrar** la dirección, los teléfonos ni el código.

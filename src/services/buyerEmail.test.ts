@@ -96,6 +96,22 @@ describe("sendBuyerEmail — delivery address", () => {
   })
 })
 
+describe("sendBuyerEmail — order page", () => {
+  const link = `https://www.vivabox.com.co/pedido/${base.id}`
+
+  it.each(["paid", "shipped"] as const)("links the buyer to the order page in '%s'", async (kind) => {
+    await sendBuyerEmail(venta({ shipped_at: "2026-11-27T10:00:00Z" }), base.id as string, kind)
+    expect(send.mock.calls[0][0].html).toContain(link)
+    expect(send.mock.calls[0][0].text).toContain(`Seguir mi pedido: ${link}`)
+  })
+
+  it("does not for a digital box: there is nothing to follow", async () => {
+    ensure.mockResolvedValue({ ok: true, links: [{ url: "https://app.vivabox.com.co/r/x", para: "" }] })
+    await sendBuyerEmail(venta({ delivery_type: "digital" }), base.id as string, "paid")
+    expect(send.mock.calls[0][0].html).not.toContain("/pedido/")
+  })
+})
+
 describe("sendBuyerEmail — received", () => {
   it("asks the buyer for a Google review, naming the recipient of a gift", async () => {
     const db = venta({ received_status: "received", recipient_name: "Luis Gómez" })
