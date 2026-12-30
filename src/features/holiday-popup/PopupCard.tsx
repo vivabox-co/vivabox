@@ -53,7 +53,7 @@ export default function PopupCard({ phase, onClose }: { phase: HolidayPhase; onC
             {delivery ? "jueves" : "regalo"}
           </p>
           <p className={`relative font-bold leading-[1.25] text-ink ${delivery ? "text-[66px]" : "py-[17px] text-[38px]"}`}>
-            {delivery ? "24" : "por link"}
+            {delivery ? "31" : "por link"}
           </p>
           <MarkerLoop wide={!delivery} />
         </div>

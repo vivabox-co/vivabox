@@ -70,13 +70,21 @@ describe("isFreeRunVenta / freeRunDateForPayment", () => {
   })
 })
 
-describe("24 de diciembre: hasta mediodía", () => {
+describe("24 y 31 de diciembre: hasta mediodía", () => {
   const at = (local: string) => new Date(`${local}:00-05:00`)
 
-  it("recibe pedidos hasta las 12:00 y pagos hasta las 12:30", () => {
+  it("el 24, recibe pedidos hasta las 12:00 y pagos hasta las 12:30", () => {
     expect(nextFreeRun(at("2026-12-24T11:59"))).toBe("2026-12-24")
     expect(nextFreeRun(at("2026-12-24T12:00"))).toBe("2026-12-29")
     expect(freeRunDateForPayment(at("2026-12-24T12:29"))).toBe("2026-12-24")
     expect(freeRunDateForPayment(at("2026-12-24T12:30"))).toBe("2026-12-29")
+  })
+
+  it("el 31 (el viernes 1 es festivo), las mismas horas", () => {
+    expect(nextFreeRun(at("2026-12-30T15:00"))).toBe("2026-12-31")
+    expect(nextFreeRun(at("2026-12-31T11:59"))).toBe("2026-12-31")
+    expect(nextFreeRun(at("2026-12-31T12:00"))).toBe("2027-01-05")
+    expect(freeRunDateForPayment(at("2026-12-31T12:29"))).toBe("2026-12-31")
+    expect(freeRunDateForPayment(at("2026-12-31T12:30"))).toBe("2027-01-05")
   })
 })
