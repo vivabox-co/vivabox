@@ -1,16 +1,17 @@
-// Pop-up de Navidad 2026: qué mensaje mostrar, y dónde.
+// Pop-up de fin de año 2026: qué mensaje mostrar, y dónde.
 
 export type HolidayPhase = "delivery" | "virtual"
 
-// Hora de Bogotá (UTC-5). Hasta el 24 a mediodía: envío gratis ; después, y
-// hasta el final del 25: la box virtual. Luego la pop-up desaparece sola.
-const DELIVERY_ENDS = Date.parse("2026-12-24T12:00:00-05:00")
-const VIRTUAL_ENDS = Date.parse("2026-12-26T00:00:00-05:00")
+// Hora de Bogotá (UTC-5). Hasta el 31 a mediodía: envío gratis ; después, y
+// hasta el final del 1 de enero: la box virtual. Luego la pop-up desaparece sola.
+const DELIVERY_ENDS = Date.parse("2026-12-31T12:00:00-05:00")
+const VIRTUAL_ENDS = Date.parse("2027-01-02T00:00:00-05:00")
 
 // Nunca durante una compra, en los mensajes ni en las páginas legales.
 const HIDDEN_PATHS = [
   "/checkout",
   "/mensajes",
+  "/pedido",
   "/proximamente",
   "/terminos-y-condiciones",
   "/politica-de-datos",

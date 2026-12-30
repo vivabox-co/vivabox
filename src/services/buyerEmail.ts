@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { boxes } from "@/data/boxes"
 import { escapeHtml, getResend } from "@/services/email"
 import { reportBuyerEmailFailure } from "@/services/buyerEmailAlert"
+import { GOOGLE_REVIEW_URL } from "@/utils/googleReview"
 import { whatsappLink } from "@/utils/whatsappLink"
+import { orderPath } from "@/features/order-tracking/orderLink"
 import { SAME_DAY_SPEED, SAME_DAY_PROMISE, sameDayOutcome } from "@/features/checkout/sameDay"
 import { EXACT_DAY_SPEED, exactDayMissed, formatExactDay } from "@/features/checkout/exactDay"
 import { FREE_RUN_SPEED, freeRunDateForPayment, isFreeRunVenta } from "@/features/checkout/freeDelivery"
@@ -37,9 +39,6 @@ const REPLY_TO = "contact@vivabox.com.co"
 // Changer le nom du fichier si l'image change — Gmail met les images en cache
 // par URL.
 const SITE_URL = "https://www.vivabox.com.co"
-// Ouvre directement la fenêtre « écrire un avis » de la fiche Google Vivabox
-// Colombia. Montré à tous les acheteurs : Google interdit de trier.
-const GOOGLE_REVIEW_URL = "https://search.google.com/local/writereview?placeid=ChIJ5X4HmJuZP44RCS62xbIcf4c"
 const LOGO_URL = `${SITE_URL}/images/email/vivabox-logo-full.png`
 
 export type BuyerEmailKind = "verifying" | "not_found" | "paid" | "shipped" | "received"
@@ -109,6 +108,8 @@ function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []
   // estado de la verificación y deja escribir el mensaje personal.
   const orderUrl = `${SITE_URL}/checkout/success?ventaId=${venta.id}&pending=1`
   const reference = paymentReference(venta.id)
+  // Página de seguimiento de una venta física pagada.
+  const tracking = { label: "Seguir mi pedido", href: `${SITE_URL}${orderPath(venta.id)}` }
 
   if (kind === "verifying") {
     return {
@@ -211,6 +212,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []
         ...(largeOrderParagraph ? [largeOrderParagraph] : []),
       ],
       rows: summaryRows(venta),
+      cta: tracking,
     }
   }
 
@@ -236,6 +238,7 @@ function buildContent(kind: BuyerEmailKind, venta: Venta, links: GiftLink[] = []
       "Si tienes cualquier duda con la entrega, respóndenos a este correo o escríbenos por WhatsApp.",
     ],
     rows: summaryRows(venta),
+    ...(isPhysical && { cta: tracking }),
   }
 }
 

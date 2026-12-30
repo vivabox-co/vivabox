@@ -4,12 +4,12 @@ import { canReopen, holidayPhase, isPopupPath } from "./rules"
 
 const at = (local: string) => new Date(`${local}:00-05:00`)
 
-describe("pop-up de Navidad", () => {
-  it("cambia de mensaje el 24 a mediodía y desaparece el 26", () => {
-    expect(holidayPhase(at("2026-12-24T11:59"))).toBe("delivery")
-    expect(holidayPhase(at("2026-12-24T12:00"))).toBe("virtual")
-    expect(holidayPhase(at("2026-12-25T23:59"))).toBe("virtual")
-    expect(holidayPhase(at("2026-12-26T00:00"))).toBeNull()
+describe("pop-up de fin de año", () => {
+  it("cambia de mensaje el 31 a mediodía y desaparece el 2 de enero", () => {
+    expect(holidayPhase(at("2026-12-31T11:59"))).toBe("delivery")
+    expect(holidayPhase(at("2026-12-31T12:00"))).toBe("virtual")
+    expect(holidayPhase(at("2027-01-01T23:59"))).toBe("virtual")
+    expect(holidayPhase(at("2027-01-02T00:00"))).toBeNull()
   })
 
   it("vuelve 12 horas después de cerrarla", () => {
@@ -25,6 +25,7 @@ describe("pop-up de Navidad", () => {
     expect(isPopupPath("/cajas/vivabox")).toBe(true)
     expect(isPopupPath("/checkout/vivabox")).toBe(false)
     expect(isPopupPath("/mensajes/abc")).toBe(false)
+    expect(isPopupPath("/pedido/abc")).toBe(false)
     expect(isPopupPath("/politica-de-datos")).toBe(false)
   })
 })

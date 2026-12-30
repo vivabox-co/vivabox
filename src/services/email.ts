@@ -323,6 +323,60 @@ export async function sendExactDayAlertEmail(params: ExactDayAlertParams) {
   }
 }
 
+type NotArrivedAlertParams = {
+  ventaId: string
+  reference: string
+  dueText: string
+  shippedAt: string | null
+  buyerName: string
+  buyerPhone?: string | null
+  recipientName?: string | null
+  recipientContact?: string | null
+  address?: string | null
+  city?: string | null
+  addressExtra?: string | null
+}
+
+// « Todavía no ha llegado », tocado por el comprador en /pedido/[id]. No es
+// best-effort: devuelve si el correo salió, y la página se lo dice al comprador.
+export async function sendNotArrivedAlertEmail(params: NotArrivedAlertParams): Promise<boolean> {
+  const { ventaId, reference, dueText, shippedAt, buyerName, buyerPhone, recipientName, recipientContact, address, city, addressExtra } = params
+
+  const shipped = shippedAt
+    ? new Date(shippedAt).toLocaleString("es-CO", { timeZone: "America/Bogota", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })
+    : "sin marcar como enviada"
+
+  const html = `
+    <div style="border:3px solid #B3261E;border-radius:12px;padding:16px;font-family:Arial,sans-serif">
+      <h1 style="margin:0 0 8px;font-size:22px;color:#B3261E">El comprador dice que no ha llegado</h1>
+      <p style="margin:0 0 12px;font-size:15px"><strong>Revisen con el mensajero y escríbanle al comprador. Si sí llegó, márquenla como recibida.</strong></p>
+      <ul style="font-size:14px;line-height:1.6">
+        <li><strong>Pedido:</strong> ${escapeHtml(reference)}</li>
+        <li><strong>Debía llegar a más tardar el:</strong> ${escapeHtml(dueText)}</li>
+        <li><strong>Salida:</strong> ${escapeHtml(shipped)}</li>
+        <li><strong>Comprador:</strong> ${escapeHtml(buyerName)}${buyerPhone ? ` — ${escapeHtml(buyerPhone)}` : ""}</li>
+        <li><strong>Recibe:</strong> ${escapeHtml(recipientName || buyerName)}${recipientContact ? ` — ${escapeHtml(recipientContact)}` : ""}</li>
+        <li><strong>Dirección:</strong> ${escapeHtml(address || "—")}, ${escapeHtml(city || "—")}${addressExtra ? ` (${escapeHtml(addressExtra)})` : ""}</li>
+      </ul>
+      <p style="color:#888;font-size:12px">Venta ID: ${ventaId} · aviso desde la página del pedido</p>
+    </div>
+  `
+
+  try {
+    const { error } = await getResend().emails.send({
+      from: FROM,
+      to: NOTIFY_TO,
+      subject: `🚨 No ha llegado · ${reference} — ${buyerName} (${city || "—"})`,
+      html,
+    })
+    if (error) console.error("NOT ARRIVED ALERT EMAIL ERROR:", error)
+    return !error
+  } catch (error) {
+    console.error("NOT ARRIVED ALERT EMAIL ERROR:", error)
+    return false
+  }
+}
+
 type PaymentFailedAlertParams = {
   reference: string
   status: string

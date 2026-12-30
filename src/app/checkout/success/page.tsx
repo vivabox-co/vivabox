@@ -9,6 +9,7 @@ import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { MESSAGE_MAX_LENGTH, SIGNATURE_MAX_LENGTH, messageOverflow, signatureText } from "@/features/checkout/personalMessage"
 import { paymentReference } from "@/services/manualPayment"
 import { whatsappLink } from "@/utils/whatsappLink"
+import { orderPath } from "@/features/order-tracking/orderLink"
 import PersonalMessageForm from "../components/PersonalMessageForm"
 import PerBoxMessageForm, { resolveCaja, type CajaDraft } from "../components/PerBoxMessageForm"
 import MessageCardPreview from "../components/MessageCardPreview"
@@ -577,6 +578,12 @@ function SuccessPageContent() {
                 <Truck size={16} strokeWidth={2} className="text-primary shrink-0" />
                 Te avisaremos con las novedades del envío
               </div>
+            )}
+            {/* `gifts` viene del servidor: solo una venta física confirmada tiene seguimiento. */}
+            {payment === "paid" && gifts?.digital === false && (
+              <Link href={orderPath(ventaId)} className="vb-btn-soft w-full h-11 text-sm">
+                Seguir mi pedido
+              </Link>
             )}
           </div>
           </div>

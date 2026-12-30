@@ -9,7 +9,10 @@ const Box3DViewer = dynamic(() => import("@/components/Box3DViewer"), { ssr: fal
 // The homepage 3D box, shown directly. The front photo holds its place until the
 // model is ready, and stays on data-saver or slow connections so the 3D files
 // never compete with the order form.
-export default function CheckoutBox3D({ photo }: { photo: string }) {
+// Also used on the buyer's order page (/pedido), with its own size.
+const CHECKOUT_SIZE = "w-[132px] sm:w-[160px] lg:w-full lg:max-w-[360px] lg:self-center"
+
+export default function CheckoutBox3D({ photo, className = CHECKOUT_SIZE }: { photo: string; className?: string }) {
   const [load3D, setLoad3D] = useState(false)
   const [ready, setReady] = useState(false)
   const onLoaded = useCallback(() => setReady(true), [])
@@ -22,7 +25,7 @@ export default function CheckoutBox3D({ photo }: { photo: string }) {
   }, [])
 
   return (
-    <div className="shrink-0 w-[132px] sm:w-[160px] lg:w-full lg:max-w-[360px] lg:self-center">
+    <div className={`shrink-0 ${className}`}>
       <div className="relative w-full aspect-square">
         <Image
           src={photo}

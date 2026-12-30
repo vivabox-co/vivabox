@@ -18,9 +18,9 @@ export const FREE_RUN_SPEED = "free_run"
 const CUTOFF_MINUTES = 11 * 60
 export const FREE_RUN_PAID_CUTOFF_MINUTES = 11 * 60 + 30
 
-// Minutos extra sobre la hora límite en fechas puntuales: el 24 de diciembre se
-// recibe hasta mediodía (pago confirmado hasta las 12:30).
-const LATE_CUTOFF_MINUTES: Record<string, number> = { "2026-12-24": 60 }
+// Minutos extra sobre la hora límite en fechas puntuales: el 24 y el 31 de
+// diciembre se recibe hasta mediodía (pago confirmado hasta las 12:30).
+const LATE_CUTOFF_MINUTES: Record<string, number> = { "2026-12-24": 60, "2026-12-31": 60 }
 
 const TUESDAY = 2
 const THURSDAY = 4
