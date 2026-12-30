@@ -358,7 +358,8 @@ describe("<CheckoutStep /> — before paying", () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await u.click(screen.getByLabelText("A quien la recibe"))
-    expect(screen.getByText(/lo usamos para contarte cómo va tu pedido/)).toBeTruthy()
+    expect(screen.getByText(/nos autorizas a contarte por ahí cómo va tu pedido y a pedirte tu opinión/)).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Política de datos" }).getAttribute("href")).toBe("/politica-de-datos")
     // La promesa hecha a quien recibe el regalo no cambia.
     expect(screen.getByText(/Su WhatsApp es solo para coordinar la entrega/)).toBeTruthy()
     await u.type(screen.getByLabelText("Su nombre"), "Luis")
@@ -389,7 +390,8 @@ describe("<CheckoutStep /> — before paying", () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await u.click(screen.getByLabelText("En mi dirección"))
-    expect(screen.getByText(/coordinar la entrega y contarte cómo va tu pedido/)).toBeTruthy()
+    expect(screen.getByText(/nos autorizas a coordinar la entrega, contarte cómo va tu pedido y pedirte tu opinión/)).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Política de datos" })).toBeTruthy()
   })
 
   it("does not submit twice while the first request is running", async () => {
