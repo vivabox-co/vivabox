@@ -39,7 +39,7 @@ export default function PoliticaDeDatosPage() {
     <LegalLayout
       eyebrow="Legal"
       title="Política de tratamiento de datos personales"
-      updated="2 de septiembre de 2026"
+      updated="30 de diciembre de 2026"
       intro="Esta política explica qué datos personales recolectamos cuando compras, envías o activas una Vivabox, para qué los usamos y qué derechos tienes sobre ellos, de acuerdo con la Ley 1581 de 2012 y sus normas reglamentarias."
     >
       <Sec n={1} title="Responsable del tratamiento">
@@ -50,7 +50,7 @@ export default function PoliticaDeDatosPage() {
           contactarnos en{" "}
           <a href="mailto:contact@vivabox.com.co">contact@vivabox.com.co</a> o por{" "}
           <a href="https://wa.me/573142590291" target="_blank" rel="noopener noreferrer">
-            WhatsApp
+            WhatsApp (+57 314 259 0291)
           </a>
           .
         </p>
@@ -85,6 +85,13 @@ export default function PoliticaDeDatosPage() {
           <li>Permitir la activación de la Vivabox y la elección de una experiencia.</li>
           <li>Coordinar la reserva de la experiencia elegida con el aliado correspondiente.</li>
           <li>Enviar comunicaciones necesarias sobre tu compra, envío o reserva (correo de confirmación, avisos de estado, entre otros).</li>
+          <li>
+            Si nos dejas tu número de WhatsApp al comprar, escribirte por ese
+            medio sobre tu pedido: confirmarte el pago, avisarte de la entrega y
+            pedirte tu opinión sobre la compra. Te lo contamos junto al campo y, al dejarnos tu
+            número, nos autorizas a hacerlo. No lo usamos para enviarte
+            publicidad, salvo que nos lo hayas autorizado aparte.
+          </li>
           <li>Atender peticiones, quejas y reclamos.</li>
           <li>
             Enviarte, por correo, WhatsApp (incluyendo estados/&quot;stories&quot;) y/o
@@ -224,7 +231,14 @@ export default function PoliticaDeDatosPage() {
         </p>
       </Sec>
 
-      <Sec n={11} title="Cómo darte de baja de comunicaciones comerciales">
+      <Sec n={11} title="Cómo dejar de recibir nuestros mensajes">
+        <p>
+          Si no quieres más avisos de tu pedido por WhatsApp, respóndenos en el
+          mismo chat o escríbenos a{" "}
+          <a href="mailto:contact@vivabox.com.co">contact@vivabox.com.co</a>. Tu
+          pedido sigue igual y te avisamos por correo. Solo te contactaríamos si
+          hace falta para poder entregarlo.
+        </p>
         <p>
           Si diste tu consentimiento para recibir comunicaciones por correo,
           WhatsApp o SMS, puedes dejar de recibirlas cuando quieras:

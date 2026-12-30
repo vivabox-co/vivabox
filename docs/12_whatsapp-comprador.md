@@ -6,6 +6,8 @@ Textes validés un par un par Gautier le 30 décembre 2026. L'activation demande
 
 - Écrire seulement à `buyer_phone`. Jamais au destinataire d'un cadeau : `recipient_contact` n'est le numéro de l'acheteur que si l'acheteur se fait livrer lui-même.
 - Le site prévient l'acheteur à côté du champ depuis la mise en ligne de cette version. Ne pas écrire automatiquement aux commandes plus anciennes.
+- Demande d'arrêt : quand l'acheteur répond qu'il ne veut plus de WhatsApp, plus aucun message automatique ne part vers lui. La politique de données le promet.
+- Horaires prudents : lundi à vendredi de 7 h à 19 h, samedi de 8 h à 15 h, jamais le dimanche ni un jour férié. La loi 2300 de 2023 les impose à la publicité et au recouvrement. « Box reçue » demande un avis Google et « paiement refusé » relance un paiement : la limite n'est pas nette, donc on les respecte.
 - Numéro absent ou illisible : pas de WhatsApp, l'e-mail part quand même. Un numéro ne bloque jamais un achat.
 - Relire la commande juste avant l'envoi. Une étape ne part qu'une fois par commande.
 - Signature « hablas con Franko de Vivabox » : paiement confirmé d'une Vivabox physique et paiement refusé. Pour le digital : « te escribimos de Vivabox ».

@@ -84,13 +84,18 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
   )
 }
 
-// Raoul escribe a este número : la frase va siempre junto al campo.
+// Raoul escribe a este número. La frase y el link van siempre junto al campo :
+// es la autorización informada (Ley 1581 de 2012, art. 9 y 12). Si cambia el
+// uso, cambiarla aquí y en politica-de-datos.
 function WhatsappNotice({ optional = false }: { optional?: boolean }) {
   return (
     <p className="text-xs text-[#6B6B6B] leading-relaxed">
       {optional
-        ? "Si nos dejas tu WhatsApp, lo usamos para contarte cómo va tu pedido. Tu email te llega igual."
-        : "Usamos tu WhatsApp para coordinar la entrega y contarte cómo va tu pedido."}
+        ? "Si nos dejas tu WhatsApp, nos autorizas a contarte por ahí cómo va tu pedido y a pedirte tu opinión. Tu email te llega igual. "
+        : "Con tu WhatsApp nos autorizas a coordinar la entrega, contarte cómo va tu pedido y pedirte tu opinión. Nos dices si prefieres que no te escribamos. "}
+      <Link href="/politica-de-datos" target="_blank" className="underline underline-offset-2 hover:text-ink">
+        Política de datos
+      </Link>
     </p>
   )
 }
