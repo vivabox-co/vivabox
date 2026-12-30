@@ -80,8 +80,10 @@ async function fillSelf(u: ReturnType<typeof user>, overrides: Partial<Record<"n
   if (v.phone) await u.type(screen.getByLabelText("WhatsApp"), v.phone)
   if (v.email) await u.type(screen.getByLabelText("Email"), v.email)
   if (v.city) await typeCity(u, v.city)
-  if (v.address) await typeStreet(u, v.address)
-  if (v.barrio) await u.type(screen.getByLabelText("Barrio (opcional)"), v.barrio)
+  // Fuera de Bogotá: un solo campo libre, sin barrio.
+  const free = !screen.queryByLabelText("Tipo de vía")
+  if (v.address) await (free ? u.type(screen.getByLabelText("Dirección"), v.address) : typeStreet(u, v.address))
+  if (v.barrio && !free) await u.type(screen.getByLabelText("Barrio (opcional)"), v.barrio)
 }
 
 beforeEach(() => {
@@ -206,6 +208,48 @@ describe("<CheckoutStep /> — the address", () => {
     expect(value("Apartamento / Casa (opcional)")).toBe("apto 604")
   })
 
+  it("outside Bogotá, takes a rural address in one free field with an optional landmark", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await fillSelf(u, { city: "Tibirita", address: "Vereda La Balsa, finca El Roble" })
+    expect(screen.queryByLabelText("Tipo de vía")).toBeNull()
+    expect(screen.queryByRole("button", { name: /formato Calle/ })).toBeNull()
+    expect(screen.queryByLabelText("Barrio (opcional)")).toBeNull()
+    expect(screen.queryByLabelText("Apartamento / Casa (opcional)")).toBeNull()
+    const landmark = "200 m después de la escuela, portón verde al lado de la tienda de don Luis"
+    await u.type(screen.getByLabelText("¿Cómo llegar? (opcional)"), landmark)
+    await u.click(payButton())
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(startRequest().address).toEqual({
+      address: "Vereda La Balsa, finca El Roble",
+      city: "Tibirita, Cundinamarca",
+      addressExtra: landmark,
+    })
+  })
+
+  it("outside Bogotá, tidies a plain street and leaves the rest as typed", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await fillSelf(u, { city: "Chía", address: "cll 5 4 20" })
+    await u.tab()
+    expect(value("Dirección")).toBe("Calle 5 # 4-20")
+    await u.type(screen.getByLabelText("Dirección"), " apto 301")
+    await u.tab()
+    expect(value("Dirección")).toBe("Calle 5 # 4-20 apto 301")
+  })
+
+  it("keeps showing a Bogotá apartment when the city changes, and goes back to the four fields", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await fillSelf(u, { barrio: "" })
+    await u.type(screen.getByLabelText("Apartamento / Casa (opcional)"), "Apto 301")
+    await typeCity(u, "Chía")
+    expect(value("Dirección")).toBe("Carrera 7 # 10-20")
+    expect(value("Apartamento / Casa (opcional)")).toBe("Apto 301")
+    await typeCity(u, "Bogotá")
+    expect(value("Placa")).toBe("20")
+  })
+
   it("standardises on paying too, when the field was never left (autofill, saved order)", async () => {
     const u = user()
     render(<CheckoutStep box={box} />)
@@ -297,8 +341,7 @@ describe("<CheckoutStep /> — before paying", () => {
     await u.type(screen.getByLabelText("Su nombre"), "Luis")
     await u.type(screen.getByLabelText("Su WhatsApp"), "3109999999")
     await typeCity(u, "chia")
-    await typeStreet(u, "Avenida 6 # 20-10")
-    await u.type(screen.getByLabelText("Barrio (opcional)"), "Centro")
+    await u.type(screen.getByLabelText("Dirección"), "Avenida 6 # 20-10, Centro")
     await u.type(screen.getByLabelText("Tu nombre"), "Ana")
     await u.type(screen.getByLabelText("Tu email"), "ana@example.com")
     await u.click(payButton())
