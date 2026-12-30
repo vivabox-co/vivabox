@@ -3,7 +3,7 @@
 // nunca cree en una zona enviada por el cliente.
 
 import { MUNICIPIOS_BY_DEPARTMENT } from "@/data/municipios"
-import { ZONE_MUNICIPIOS, type DeliveryZone } from "./delivery"
+import { ZONE_MUNICIPIOS, isZoneOpen, type DeliveryZone } from "./delivery"
 
 export type Place = {
   name: string
@@ -36,10 +36,12 @@ const MUNICIPIO_ALIASES: Record<string, string> = {
 }
 
 function zoneOf(name: string, department: string): Place["zone"] {
-  if (department !== "Cundinamarca") return "outside"
-  if (ZONE_MUNICIPIOS.cercana.includes(name)) return "cercana"
-  if (ZONE_MUNICIPIOS.alejada.includes(name)) return "alejada"
-  return "outside"
+  if (department === "Cundinamarca") {
+    if (ZONE_MUNICIPIOS.cercana.includes(name)) return "cercana"
+    if (ZONE_MUNICIPIOS.alejada.includes(name)) return "alejada"
+  }
+  const far = department === "Cundinamarca" ? "cundinamarca" : "nacional"
+  return isZoneOpen(far) ? far : "outside"
 }
 
 export function normalizePlace(value: string): string {
@@ -77,6 +79,9 @@ const ENTRIES: Entry[] = [
     ),
 ]
 
+// « Tibi Rita » → « tibirita ».
+const compact = (value: string) => value.replaceAll(" ", "")
+
 export function resolveCity(input: string | null | undefined): CityResolution {
   const query = normalizePlace(input ?? "").replace(/ colombia$/, "")
   if (!query) return { status: "empty" }
@@ -86,11 +91,24 @@ export function resolveCity(input: string | null | undefined): CityResolution {
   if (matches.length) return { status: "ambiguous" }
   // « Suba, Bogotá » y similares: ningún otro municipio lleva « Bogotá ».
   if (/\bbogota\b/.test(query)) return { status: "found", place: BOGOTA }
-  return { status: "unknown" }
+  // Mal separado: solo si queda un único lugar en todo el país.
+  const joined = ENTRIES.filter((e) => e.keys.some((k) => compact(k) === compact(query)))
+  if (joined.length === 1) return { status: "found", place: joined[0].place }
+  return { status: joined.length ? "ambiguous" : "unknown" }
 }
+
+const DEPARTMENTS = Object.keys(MUNICIPIOS_BY_DEPARTMENT).map(normalizePlace)
 
 export function suggestPlaces(input: string, limit = 6): Place[] {
   const query = normalizePlace(input)
+  const found = placesMatching(query, limit)
+  if (found.length) return found
+  // Departamento equivocado (« Tibirita, Boyacá »): se propone el lugar correcto.
+  const department = DEPARTMENTS.find((d) => query.endsWith(` ${d}`))
+  return department ? placesMatching(query.slice(0, -department.length - 1), limit) : []
+}
+
+function placesMatching(query: string, limit: number): Place[] {
   if (query.length < 2) return []
 
   // 0: coincidencia exacta, 1: empieza así, 2: contiene una palabra que empieza así.

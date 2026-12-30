@@ -220,7 +220,14 @@ checkout UI and `POST /api/checkout/start`.
 | Bogotá (`bogota`) | Bogotá D.C. and its localidades | Free, Tuesdays and Fridays |
 | Petite ceinture (`cercana`) | Chía, Soacha, Cota, Funza, Mosquera, La Calera | $14.900 |
 | Grande ceinture (`alejada`) | Sopó, Cajicá, Tenjo, Madrid, Tabio, Zipaquirá, Tocancipá, Gachancipá, Sibaté, Bojacá, Facatativá | $19.900 |
-| Anywhere else | including the rest of Cundinamarca | WhatsApp only |
+| Rest of Cundinamarca (`cundinamarca`) | the other 99 municipalities | closed: WhatsApp only |
+| Rest of the country (`nacional`) | every other department | closed: WhatsApp only |
+
+The last two zones are built but closed. `src/features/checkout/farDelivery.ts`
+holds their prices: `null` means closed (checkout and `start` both refuse them);
+writing a price opens the zone, and the area label and messages follow. Once
+open: 3–6 días hábiles, no exact day, no same day, and WhatsApp from 5 boxes
+like everywhere outside Bogotá.
 
 **Bogotá has no paid standard delivery** (`freeDelivery.ts`): the default option
 is free on the next Tuesday or Friday run (same day if ordered before 11:00
@@ -255,6 +262,10 @@ city is:
   name or address). No price is announced: staff confirm it on WhatsApp.
 - unrecognised or ambiguous: ask to pick from the list; unrecognised also gets a
   WhatsApp link.
+
+A name split by mistake ("Tibi Rita") is accepted when only one place in the
+country fits. With the wrong department ("Tibirita, Boyacá") the right place is
+suggested, never assumed.
 
 The municipality list (`src/data/municipios.ts`, 1,121 entries plus Bogotá)
 comes from "DIVIPOLA - Códigos municipios" on datos.gov.co
