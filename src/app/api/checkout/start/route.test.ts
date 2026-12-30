@@ -205,6 +205,21 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
     )
   })
 
+  it("keeps the buyer's optional WhatsApp apart from the recipient's", async () => {
+    const gift = { ...physical, destination: "recipient", recipient: { name: "Luis", phone: "3109999999" } }
+    await start(gift)
+    expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ buyer_phone: "3001234567", recipient_contact: "3109999999" }))
+    expect(await json(await start({ ...gift, buyer: { ...digital.buyer, phone: "" } }))).toMatchObject({ ok: true })
+    expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ buyer_phone: "", recipient_contact: "3109999999" }))
+  })
+
+  it("stores the buyer's WhatsApp of a digital order, and accepts none", async () => {
+    await start(digital)
+    expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ buyer_phone: "3001234567" }))
+    expect(await json(await start({ ...digital, buyer: { ...digital.buyer, phone: "" } }))).toMatchObject({ ok: true })
+    expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ buyer_phone: "" }))
+  })
+
   it("truncates absurdly long free-text fields", async () => {
     await start({ ...digital, buyer: { ...digital.buyer, name: "a".repeat(500) } })
     const row = insert.mock.calls[0][0] as { buyer_name: string }

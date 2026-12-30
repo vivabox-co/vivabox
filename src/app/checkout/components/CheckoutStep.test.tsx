@@ -348,9 +348,48 @@ describe("<CheckoutStep /> — before paying", () => {
     await waitFor(() => expect(push).toHaveBeenCalled())
     expect(startRequest()).toMatchObject({
       destination: "recipient",
+      buyer: { phone: "" },
       recipient: { name: "Luis", phone: "3109999999" },
       address: { city: "Chía, Cundinamarca" },
     })
+  })
+
+  it("offers the buyer's WhatsApp as optional for a gift, next to what it is used for", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await u.click(screen.getByLabelText("A quien la recibe"))
+    expect(screen.getByText(/lo usamos para contarte cómo va tu pedido/)).toBeTruthy()
+    // La promesa hecha a quien recibe el regalo no cambia.
+    expect(screen.getByText(/Su WhatsApp es solo para coordinar la entrega/)).toBeTruthy()
+    await u.type(screen.getByLabelText("Su nombre"), "Luis")
+    await u.type(screen.getByLabelText("Su WhatsApp"), "3109999999")
+    await typeCity(u, "chia")
+    await u.type(screen.getByLabelText("Dirección"), "Avenida 6 # 20-10, Centro")
+    await u.type(screen.getByLabelText("Tu nombre"), "Ana")
+    await u.type(screen.getByLabelText("Tu email"), "ana@example.com")
+    await u.type(screen.getByLabelText("Tu WhatsApp (opcional)"), "3001234567")
+    await u.click(payButton())
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(startRequest()).toMatchObject({ buyer: { phone: "3001234567" }, recipient: { phone: "3109999999" } })
+  })
+
+  it.each(["", "3001234567"])("lets a digital order through with buyer phone %j", async (phone) => {
+    const u = user()
+    useCheckoutStore.getState().setDeliveryMethod("digital")
+    render(<CheckoutStep box={box} />)
+    await u.type(screen.getByLabelText("Tu nombre"), "Ana")
+    await u.type(screen.getByLabelText("Tu email"), "ana@example.com")
+    if (phone) await u.type(screen.getByLabelText("Tu WhatsApp (opcional)"), phone)
+    await u.click(payButton())
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(startRequest()).toMatchObject({ delivery: { type: "digital" }, buyer: { phone } })
+  })
+
+  it("says what the required WhatsApp is used for when delivering to oneself", async () => {
+    const u = user()
+    render(<CheckoutStep box={box} />)
+    await u.click(screen.getByLabelText("En mi dirección"))
+    expect(screen.getByText(/coordinar la entrega y contarte cómo va tu pedido/)).toBeTruthy()
   })
 
   it("does not submit twice while the first request is running", async () => {
