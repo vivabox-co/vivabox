@@ -9,7 +9,7 @@ import { isTestPriceCode, getTestTotal, TEST_PROMO_MARKER } from "@/features/pro
 import { FREE_RUN_SPEED, deliveryQuote, isPaidSameDayAvailable } from "@/features/checkout/freeDelivery"
 import { EXACT_DAY_SPEED, isExactDayAvailable } from "@/features/checkout/exactDay"
 import { resolveCity } from "@/features/checkout/location"
-import { EXPRESS_MAX_BOXES, isLargeOrder, logoDetails, needsDeliveryQuote } from "@/features/checkout/delivery"
+import { EXPRESS_MAX_BOXES, isFarZone, isLargeOrder, logoDetails, needsDeliveryQuote } from "@/features/checkout/delivery"
 import { SAME_DAY_SPEED } from "@/features/checkout/sameDay"
 import { checkRateLimits, getClientIp } from "@/utils/rateLimit"
 import { isValidEmail } from "@/utils/isValidEmail"
@@ -123,7 +123,7 @@ export async function POST(req: Request) {
     // Día exacto : la fecha elegida también se revalida aquí.
     const exactDay = delivery.speed === EXACT_DAY_SPEED
 
-    if (exactDay && (delivery.type !== "physical" || withLogo || quantity > EXPRESS_MAX_BOXES || !isExactDayAvailable(delivery.date))) {
+    if (exactDay && (delivery.type !== "physical" || isFarZone(zone) || withLogo || quantity > EXPRESS_MAX_BOXES || !isExactDayAvailable(delivery.date))) {
       return NextResponse.json({ ok: false, error: "EXACT_DAY_UNAVAILABLE" })
     }
 

@@ -4,8 +4,7 @@
 
 import { bogotaClock, isSameDayAvailable, isWorkingDay } from "./sameDay"
 
-const MIN_WORKING_DAYS = 2
-const MAX_WORKING_DAYS = 4
+type WorkingDays = { min: number; max: number }
 
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
 const SHORT_WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
@@ -28,9 +27,9 @@ export function formatShortDay(date: string): string {
   return `${SHORT_WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()}`
 }
 
-// Entrega estándar: 2 a 4 días hábiles desde el despacho. Se despacha hoy si el
+// Entrega estándar: `days` días hábiles (ver deliveryDays) desde el despacho. Se despacha hoy si el
 // pedido entra antes de la hora límite de un día hábil; si no, el siguiente.
-export function standardWindow(now: Date = new Date()): { from: string; to: string } {
+export function standardWindow(now: Date, days: WorkingDays): { from: string; to: string } {
   const { year, month, day } = bogotaClock(now)
   // 17:00Z = mediodía en Bogotá.
   const at = (offset: number) => new Date(Date.UTC(year, month, day + offset, 17))
@@ -43,15 +42,15 @@ export function standardWindow(now: Date = new Date()): { from: string; to: stri
   }
 
   const delivery: string[] = []
-  while (delivery.length < MAX_WORKING_DAYS) {
+  while (delivery.length < days.max) {
     offset++
     if (isWorking(offset)) delivery.push(at(offset).toISOString().slice(0, 10))
   }
-  return { from: delivery[MIN_WORKING_DAYS - 1], to: delivery[MAX_WORKING_DAYS - 1] }
+  return { from: delivery[days.min - 1], to: delivery[days.max - 1] }
 }
 
 // « Llega entre sáb 5 y mié 9 de diciembre »
-export function formatStandardWindow(now: Date = new Date()): string {
-  const { from, to } = standardWindow(now)
+export function formatStandardWindow(now: Date, days: WorkingDays): string {
+  const { from, to } = standardWindow(now, days)
   return `Llega entre ${formatShortDay(from)} y ${formatShortDay(to)} de ${MONTHS[parse(to).getUTCMonth()]}`
 }

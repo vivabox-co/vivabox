@@ -24,7 +24,8 @@ describe("deliveryZoneFor", () => {
     ["chia", "cercana"],
     ["Zipaquirá, Cundinamarca", "alejada"],
     ["zipaquira cundinamarca", "alejada"],
-    ["Ubaté", null],
+    ["Ubaté", "cundinamarca"],
+    ["Tibirita", "cundinamarca"],
     ["Mosquera, Cundinamarca", "cercana"],
     ["Mosquera, Nariño", null],
     ["Mosquera", null],
@@ -47,6 +48,15 @@ describe("resolveCity", () => {
     expect(resolveCity("medellin")).toMatchObject({ status: "found", place: { department: "Antioquia", zone: "outside" } })
   })
 
+  it("accepts a name split in two, only when a single place fits", () => {
+    expect(resolveCity("Tibi Rita")).toMatchObject({ status: "found", place: { label: "Tibirita, Cundinamarca" } })
+    expect(resolveCity("Mos quera").status).toBe("ambiguous")
+  })
+
+  it("never takes a wrong department for the right one", () => {
+    expect(resolveCity("Tibirita, Boyacá").status).toBe("unknown")
+  })
+
   it("tells apart nothing typed and something unknown", () => {
     expect(resolveCity("  ").status).toBe("empty")
     expect(resolveCity("Xyz").status).toBe("unknown")
@@ -64,6 +74,10 @@ describe("suggestPlaces", () => {
 
   it("finds a city by a later word of its official name", () => {
     expect(suggestPlaces("cúcu").map((p) => p.name)).toContain("San José de Cúcuta")
+  })
+
+  it("proposes the right place when the department is wrong", () => {
+    expect(suggestPlaces("Tibirita, Boyacá").map((p) => p.label)).toEqual(["Tibirita, Cundinamarca"])
   })
 
   it("stays short and waits for two letters", () => {

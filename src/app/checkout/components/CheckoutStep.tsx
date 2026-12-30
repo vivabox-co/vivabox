@@ -10,7 +10,10 @@ import { whatsappLink } from "@/utils/whatsappLink"
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { isValidEmail } from "@/utils/isValidEmail"
 import {
-  DELIVERY_ESTIMATE,
+  DELIVERY_AREA_LABEL,
+  deliveryDays,
+  deliveryEstimate,
+  isFarZone,
   SHARED_DELIVERY_HINT,
   BULK_DELIVERY_HINT,
   EXPRESS_MAX_BOXES,
@@ -241,9 +244,10 @@ export default function CheckoutStep({ box }: Props) {
   const sameDayAvailable = expressAllowed && deliveryZone === "bogota" && sameDayOpen
   const sameDaySelected = sameDay && sameDayAvailable
 
-  // Día exacto : en todas las zonas. Una fecha guardada que ya pasó no cuenta.
+  // Día exacto : en Bogotá y los anillos cercanos. Una fecha guardada que ya pasó no cuenta.
   const exactDates = now ? exactDayOptions(now) : []
-  const exactDaySelected = exactDay && expressAllowed && !noOnlineDelivery
+  const exactDayOffered = expressAllowed && !noOnlineDelivery && !isFarZone(deliveryZone)
+  const exactDaySelected = exactDay && exactDayOffered
   const selectedDate = exactDates.includes(exactDate) ? exactDate : ""
 
   // ======================
@@ -534,7 +538,7 @@ export default function CheckoutStep({ box }: Props) {
                   {digital ? "Un regalo por link." : "Una caja de regalo."} Quien la recibe elige su experiencia.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {!digital && <span className="vb-pill"><Truck size={14} strokeWidth={2} />Bogotá y alrededores</span>}
+                  {!digital && <span className="vb-pill"><Truck size={14} strokeWidth={2} />{DELIVERY_AREA_LABEL}</span>}
                   <span className="vb-pill"><Pencil size={14} strokeWidth={2} />Tu mensaje, después</span>
                 </div>
               </div>
@@ -735,7 +739,7 @@ export default function CheckoutStep({ box }: Props) {
                 <span className="vb-tile-icon"><Truck size={17} strokeWidth={1.85} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-ink">
-                    {needsQuote ? "Fecha por acordar" : logo && !outOfZone ? `En ${LOGO_ORDER_ESTIMATE}` : !expressAllowed && !outOfZone ? `En ${LARGE_ORDER_ESTIMATE}` : !freeRoute ? `En ${DELIVERY_ESTIMATE}` : freeRunDay ? (freeToday ? `Hoy, ${freeRunDay}` : `El ${freeRunDay}`) : "Envío gratis"}
+                    {needsQuote ? "Fecha por acordar" : logo && !outOfZone ? `En ${LOGO_ORDER_ESTIMATE}` : !expressAllowed && !outOfZone ? `En ${LARGE_ORDER_ESTIMATE}` : !freeRoute ? `En ${deliveryEstimate(deliveryZone)}` : freeRunDay ? (freeToday ? `Hoy, ${freeRunDay}` : `El ${freeRunDay}`) : "Envío gratis"}
                   </span>
                   <span className="block text-xs text-[#6B6B6B] mt-0.5">
                     {outOfZone
@@ -746,7 +750,7 @@ export default function CheckoutStep({ box }: Props) {
                           ? "Envío gratis en Bogotá"
                       : freeRoute
                         ? `Gratis en Bogotá los ${FREE_DAYS_LABEL}`
-                        : now ? formatStandardWindow(now) : "Envío estándar"}
+                        : now ? formatStandardWindow(now, deliveryDays(deliveryZone)) : "Envío estándar"}
                   </span>
                 </span>
                 {!noOnlineDelivery && (
@@ -790,11 +794,13 @@ export default function CheckoutStep({ box }: Props) {
                 </p>
               ) : (
                 <p className="text-xs text-[#6B6B6B] px-1">
-                  La entrega hoy mismo solo está disponible en Bogotá.
+                  {isFarZone(deliveryZone)
+                    ? "Para esta ciudad no hay entrega hoy mismo ni en una fecha exacta."
+                    : "La entrega hoy mismo solo está disponible en Bogotá."}
                 </p>
               )}
 
-              {expressAllowed && !noOnlineDelivery && (
+              {exactDayOffered && (
                 <>
                   <label className="vb-tile">
                     <input

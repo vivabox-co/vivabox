@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { MessageCircle } from "lucide-react"
 
-import { FREE_DELIVERY_MIN_BOXES, OUT_OF_ZONE_MESSAGE, deliveryPriceFor, isBulkOrder, needsDeliveryQuote } from "@/features/checkout/delivery"
+import { FREE_DELIVERY_MIN_BOXES, OUT_OF_ZONE_MESSAGE, deliveryEstimate, deliveryPriceFor, isBulkOrder, isFarZone, needsDeliveryQuote } from "@/features/checkout/delivery"
 import { FREE_DAYS_LABEL } from "@/features/checkout/freeDelivery"
 import { looksLikeAddress, resolveCity, splitAddressFromCity, suggestPlaces, type Place } from "@/features/checkout/location"
 import { formatPrice } from "@/utils/formatPrice"
@@ -137,7 +137,7 @@ export default function CityField({ value, quantity, address = "", onChange, onM
               ? isBulkOrder(quantity)
                 ? `gratis desde ${FREE_DELIVERY_MIN_BOXES} cajas`
                 : `gratis los ${FREE_DAYS_LABEL}`
-              : `$${formatPrice(deliveryPriceFor(place.zone))}`}
+              : `$${formatPrice(deliveryPriceFor(place.zone))}${isFarZone(place.zone) ? ` · ${deliveryEstimate(place.zone)}` : ""}`}
           </p>
         )}
         {place?.zone === "outside" && (

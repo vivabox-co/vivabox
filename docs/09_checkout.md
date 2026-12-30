@@ -220,7 +220,15 @@ checkout UI and `POST /api/checkout/start`.
 | Bogotá (`bogota`) | Bogotá D.C. and its localidades | Free, Tuesdays and Fridays |
 | Petite ceinture (`cercana`) | Chía, Soacha, Cota, Funza, Mosquera, La Calera | $14.900 |
 | Grande ceinture (`alejada`) | Sopó, Cajicá, Tenjo, Madrid, Tabio, Zipaquirá, Tocancipá, Gachancipá, Sibaté, Bojacá, Facatativá | $19.900 |
-| Anywhere else | including the rest of Cundinamarca | WhatsApp only |
+| Rest of Cundinamarca (`cundinamarca`) | the other 99 municipalities | $19.900, 3–6 días hábiles |
+| Rest of the country (`nacional`) | every other department | closed: WhatsApp only |
+
+The last two are the far zones. `src/features/checkout/farDelivery.ts` holds
+their prices: `null` means closed (checkout and `start` both refuse the zone);
+writing a price opens it, and the area label and messages follow. The rest of
+the country is closed until its price is decided. In an open far zone: 3–6 días
+hábiles, no exact day, no same day, and WhatsApp from 5 boxes like everywhere
+outside Bogotá.
 
 **Bogotá has no paid standard delivery** (`freeDelivery.ts`): the default option
 is free on the next Tuesday or Friday run (same day if ordered before 11:00
@@ -250,11 +258,15 @@ Until a city is recognised the first tile shows the free Bogotá run and the
 total carries no delivery. Payment is blocked, and `start` answers `OUT_OF_ZONE`, when the
 city is:
 
-- outside the zone: "Por ahora solo enviamos en Bogotá y algunos municipios cercanos." plus a
+- outside the zone: "Por ahora solo enviamos en Bogotá y Cundinamarca." plus a
   WhatsApp link, pre-filled with city, department and number of boxes only (no
   name or address). No price is announced: staff confirm it on WhatsApp.
 - unrecognised or ambiguous: ask to pick from the list; unrecognised also gets a
   WhatsApp link.
+
+A name split by mistake ("Tibi Rita") is accepted when only one place in the
+country fits. With the wrong department ("Tibirita, Boyacá") the right place is
+suggested, never assumed.
 
 The municipality list (`src/data/municipios.ts`, 1,121 entries plus Bogotá)
 comes from "DIVIPOLA - Códigos municipios" on datos.gov.co

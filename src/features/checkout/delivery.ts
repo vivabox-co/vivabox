@@ -1,20 +1,31 @@
-// Envío a domicilio: Bogotá y dos anillos de municipios cercanos de
-// Cundinamarca. Fuente única de verdad: el checkout (visualización) y el
+// Envío a domicilio: Bogotá, dos anillos de municipios cercanos de Cundinamarca
+// y dos zonas lejanas (precios y apertura en farDelivery.ts). Fuente única de verdad: el checkout (visualización) y el
 // servidor (api/checkout/start) la importan. La zona se deduce de la ciudad
 // escrita (ver location.ts).
 
-export type DeliveryZone = "bogota" | "cercana" | "alejada"
+import { FAR_DELIVERY_PRICE_COP, type FarZone } from "./farDelivery"
+
+type NearZone = "bogota" | "cercana" | "alejada"
+export type DeliveryZone = NearZone | FarZone
 
 // Precio del envío estándar, en COP.
-export const DELIVERY_PRICE_COP: Record<DeliveryZone, number> = {
+export const DELIVERY_PRICE_COP: Record<NearZone, number> = {
   bogota: 9900,
   cercana: 14900,
   alejada: 19900,
 }
 
-// Municipios de Cundinamarca con pago en línea (nombres de data/municipios.ts).
-// Los demás se coordinan por WhatsApp.
-export const ZONE_MUNICIPIOS: Record<Exclude<DeliveryZone, "bogota">, readonly string[]> = {
+export function isFarZone(zone: DeliveryZone | null): zone is FarZone {
+  return zone === "cundinamarca" || zone === "nacional"
+}
+
+// Sin precio, la zona no permite pagar en línea.
+export function isZoneOpen(zone: DeliveryZone): boolean {
+  return !isFarZone(zone) || FAR_DELIVERY_PRICE_COP[zone] !== null
+}
+
+// Municipios de los dos anillos cercanos (nombres de data/municipios.ts).
+export const ZONE_MUNICIPIOS: Record<Exclude<NearZone, "bogota">, readonly string[]> = {
   cercana: ["Chía", "Soacha", "Cota", "Funza", "Mosquera", "La Calera"],
   alejada: [
     "Sopó", "Cajicá", "Tenjo", "Madrid", "Tabio", "Zipaquirá",
@@ -22,7 +33,16 @@ export const ZONE_MUNICIPIOS: Record<Exclude<DeliveryZone, "bogota">, readonly s
   ],
 }
 
-export const DELIVERY_ESTIMATE = "2–4 días hábiles"
+// Plazo del envío estándar, en días hábiles. En las zonas lejanas no se ofrece
+// fecha exacta.
+export function deliveryDays(zone: DeliveryZone | null): { min: number; max: number } {
+  return isFarZone(zone) ? { min: 3, max: 6 } : { min: 2, max: 4 }
+}
+
+export function deliveryEstimate(zone: DeliveryZone | null): string {
+  const { min, max } = deliveryDays(zone)
+  return `${min}–${max} días hábiles`
+}
 
 // Se cobra un solo envío estándar por pedido (una sola dirección), sea cual
 // sea la cantidad de cajas. Los suplementos (mismo día, día
@@ -66,9 +86,24 @@ export function needsDeliveryQuote(zone: DeliveryZone | null, quantity: number):
   return isBulkOrder(quantity) && zone !== null && zone !== "bogota"
 }
 
-export const OUT_OF_ZONE_MESSAGE = "Por ahora solo enviamos en Bogotá y algunos municipios cercanos."
+// Textos que cambian solos al abrir una zona lejana.
+export const DELIVERY_AREA_LABEL = isZoneOpen("nacional")
+  ? "Toda Colombia"
+  : isZoneOpen("cundinamarca")
+    ? "Bogotá y Cundinamarca"
+    : "Bogotá y alrededores"
+
+export const OUT_OF_ZONE_MESSAGE = isZoneOpen("nacional")
+  ? "No reconocemos esa ciudad."
+  : isZoneOpen("cundinamarca")
+    ? "Por ahora solo enviamos en Bogotá y Cundinamarca."
+    : "Por ahora solo enviamos en Bogotá y algunos municipios cercanos."
 
 // Precio del envío estándar de un pedido.
 export function deliveryPriceFor(zone: DeliveryZone): number {
-  return DELIVERY_PRICE_COP[zone]
+  if (!isFarZone(zone)) return DELIVERY_PRICE_COP[zone]
+  const price = FAR_DELIVERY_PRICE_COP[zone]
+  // Nunca un envío « gratis » por falta de precio.
+  if (price === null) throw new Error(`Zona de envío sin precio: ${zone}`)
+  return price
 }
