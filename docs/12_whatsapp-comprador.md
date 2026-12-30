@@ -1,6 +1,6 @@
 # WhatsApp à l'acheteur
 
-Textes proposés, à valider un par un par Gautier avant toute activation. Le site ne les envoie pas : il recueille le numéro (`ventas.buyer_phone`), Raoul est le seul expéditeur.
+Textes validés un par un par Gautier le 30 décembre 2026. L'activation demande encore son accord. Le site ne les envoie pas : il recueille le numéro (`ventas.buyer_phone`), Raoul est le seul expéditeur.
 
 ## Règles
 
@@ -8,7 +8,8 @@ Textes proposés, à valider un par un par Gautier avant toute activation. Le si
 - Le site prévient l'acheteur à côté du champ depuis la mise en ligne de cette version. Ne pas écrire automatiquement aux commandes plus anciennes.
 - Numéro absent ou illisible : pas de WhatsApp, l'e-mail part quand même. Un numéro ne bloque jamais un achat.
 - Relire la commande juste avant l'envoi. Une étape ne part qu'une fois par commande.
-- Premier message à une personne : signé « hablas con Franko de Vivabox » (choix de Gautier, 30 déc. 2026).
+- Signature « hablas con Franko de Vivabox » : paiement confirmé d'une Vivabox physique et paiement refusé. Pour le digital : « te escribimos de Vivabox ».
+- Pas de lien de suivi dans le premier message : le texte a été validé sans. Le lien va dans l'e-mail.
 - Textes sans ¿ ni ¡, sans emoji ni astérisque. Dire « Vivabox », jamais « caja ».
 
 ## Variables
@@ -21,7 +22,7 @@ Textes proposés, à valider un par un par Gautier avant toute activation. Le si
 | `{total}` | Montant payé, ex. « $199.000 » | Le message ne part pas |
 | `{link}` | Lien propre à l'étape | Le message ne part pas |
 
-Accorder les verbes au nombre de Vivabox (llega ou llegan, salió ou salieron).
+Accorder les verbes au nombre de Vivabox (llega ou llegan, va ou van).
 
 ## Messages automatiques
 
@@ -29,18 +30,14 @@ Accorder les verbes au nombre de Vivabox (llega ou llegan, salió ou salieron).
 |---|---|---|
 | Paiement confirmé, physique, jour prévu | Paiement validé | Hola {nombre}, hablas con Franko de Vivabox. Tu pago quedó confirmado. Gracias por regalar Vivabox. Ya estamos preparando {cosa}. Llega el {dia} y te escribo esa mañana. |
 | Paiement confirmé, physique, sans jour | Paiement validé | Même début, puis : Te aviso por aquí cuando salga. |
-| Paiement confirmé, digital | Paiement validé | Hola {nombre}, hablas con Franko de Vivabox. Tu pago quedó confirmado. Gracias por tu compra. El link de tu regalo ya está en tu correo. Ahí escribes tu mensaje y lo envías cuando quieras. Si no ves el correo, respóndeme aquí. |
+| Paiement confirmé, digital, message pas encore écrit | Paiement validé et `message_mensaje` est NULL | Hola {nombre}, te escribimos de Vivabox. Tu pago quedó confirmado. Gracias por tu compra. El link de tu regalo ya está en tu correo. Ahí escribes tu mensaje y lo envías cuando quieras. Si no ves el correo, respóndeme aquí. |
+| Paiement confirmé, digital, message déjà écrit | Paiement validé et `message_mensaje` n'est pas NULL (vide compris) | Hola {nombre}, te escribimos de Vivabox. Tu pago quedó confirmado. Gracias por tu compra. Tu regalo está listo. El link ya está en tu correo y lo envías cuando quieras. Si no ves el correo, respóndeme aquí. |
 | Carte pas écrite | Avant la préparation, si la carte est vide | Hola {nombre}. {cosa} está casi listo y falta el mensaje de la tarjeta. Quieres escribir unas palabras para {para}? Lo haces aquí: {link}. Si prefieres dejarla en blanco, me dices. |
 | Matin de la livraison | Vers 9 h, si un jour est prévu et que la livraison est l'après-midi | Hola {nombre}. Hoy en la tarde entregamos {cosa}. Te aviso por aquí cuando llegue. |
-| Box envoyée | « Envoyée », seulement si aucun jour n'était prévu | Hola {nombre}. {cosa} ya salió. Si algo cambia con la dirección, escríbeme por aquí. |
+| Box envoyée | « Envoyée », seulement si aucun jour n'était prévu | Hola {nombre}. {cosa} ya va en camino. Te aviso por aquí cuando llegue. |
 | Box reçue | « Reçu » | Hola {nombre}. {cosa} ya fue entregado. Cómo te fue comprando con nosotros? Tu opinión en Google nos ayuda mucho: {link}. Si algo no salió bien, cuéntame por aquí. |
-| Cadeau digital pas envoyé | Un seul rappel, quelques jours après | Hola {nombre}. Tu Vivabox digital sigue esperando tu mensaje. Cuando quieras lo escribes y la envías desde aquí: {link}. Si necesitas ayuda, respóndeme. |
-| Pas encore activée, cadeau | Un rappel avant la fin des 6 mois | Hola {nombre}. El regalo para {para} todavía no se ha activado. Se puede activar hasta el {vence}. Si quieres, recuérdale que ya puede elegir su experiencia. |
-| Pas encore activée, pour soi | Un rappel avant la fin des 6 mois | Hola {nombre}. Tu Vivabox todavía no se ha activado. Tienes hasta el {vence}. Te ayudo a elegir una experiencia? |
 
 « Gracias por regalar Vivabox » s'emploie quand la personne qui reçoit est connue, sinon « Gracias por tu compra ».
-
-Pas de WhatsApp quand l'acheteur signale son virement (« Ya hice el pago ») : l'e-mail suffit (choix de Gautier, 30 déc. 2026).
 
 ## Messages en un clic
 
@@ -49,10 +46,7 @@ Une personne relit et envoie.
 | Étape | Texte |
 |---|---|
 | Paiement refusé | Hola {nombre}, hablas con Franko de Vivabox. Tu pago de {total} no pasó y la compra quedó pendiente. Puedes intentar con otra tarjeta o por Bre-B. Si quieres, te ayudo por aquí. |
-| Virement introuvable | Hola {nombre}. Todavía no vemos tu pago de {total} en el banco. A veces tarda un poco o el valor no coincide. Me envías el comprobante por aquí? Tu pedido sigue reservado. |
-| Box non reçue | Hola {nombre}. Todavía no pudimos entregar {cosa}. Lamentamos la demora. Me confirmas la dirección y un horario en que alguien pueda recibir? Con eso coordinamos la nueva entrega. |
-| Commande annulée | Hola {nombre}. Tu pedido de {n} Vivabox quedó cancelado. El reembolso de {total} está en proceso y te aviso por aquí cuando salga. Si tienes una duda, escríbeme. |
 
-## Encore à confirmer par Gautier
+## Pas de WhatsApp
 
-- Lien de suivi dans le premier WhatsApp.
+Gautier les a jugés inutiles, ne pas les ajouter : virement signalé, virement introuvable, livraison non faite, commande annulée, rappel d'un cadeau digital pas envoyé, rappel d'une Vivabox pas activée. Les e-mails déjà en place continuent.
