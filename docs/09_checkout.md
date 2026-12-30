@@ -436,6 +436,16 @@ Collect only:
 
 Additional delivery instructions remain optional.
 
+The address form follows the city (`AddressFields.tsx`):
+
+- **Bogotá** (or no recognised city yet): Colombian format in four fields
+  (Calle/Carrera… # -), with a link to a free field; barrio, apartment and
+  delivery notes are optional.
+- **Everywhere else**: one free field, "Dirección" (street, vereda, finca…), and
+  "¿Cómo llegar? (opcional)" for a landmark. Barrio and apartment only show when
+  they already hold something. No mention of the carrier's office: buyers in
+  small towns already know the carrier calls them.
+
 ---
 
 Buyer Information

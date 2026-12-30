@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { useCheckoutStore } from "@/features/checkout/checkoutStore"
 import { EMPTY_STREET, STREET_TYPES, composeStreet, parseStreet, splitStreet, standardizeAddress, type StreetParts, type StreetType } from "@/features/checkout/address"
+import { resolveCity } from "@/features/checkout/location"
 
 function Field({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -125,11 +126,17 @@ export default function AddressFields() {
   const setArea = useCheckoutStore((s) => s.setAddressArea)
   const setAddressInfo = useCheckoutStore((s) => s.setAddressInfo)
   const [freeChosen, setFree] = useState(false)
+  // Fuera de Bogotá muchas direcciones no tienen número (vereda, finca): un solo
+  // campo libre. Sin ciudad reconocida se mantiene el formato de Bogotá.
+  const resolved = resolveCity(city)
+  const outsideBogota = resolved.status === "found" && resolved.place.zone !== "bogota"
   // En los cuatro campos solo se guarda una línea completa: lo demás es texto libre
   // (borrador viejo, dirección pegada desde el campo ciudad).
   const free = freeChosen || (!!address.trim() && !splitStreet(address))
 
   function standardize() {
+    // Fuera de Bogotá todo se queda en el campo: solo se ordena una dirección sin nada más.
+    if (outsideBogota && parseStreet(address)?.rest) return
     const next = standardizeAddress(address, complement)
     if (next.address !== address) setAddressInfo({ address: next.address, city, addressExtra: notes })
     if (next.complement !== complement) setArea({ complement: next.complement, barrio })
@@ -142,18 +149,18 @@ export default function AddressFields() {
 
   return (
     <>
-      {free ? (
+      {outsideBogota || free ? (
         <div className="space-y-1.5">
           <Field
             label="Dirección"
-            placeholder="Ej: Vereda La Balsa, finca El Roble"
+            placeholder={outsideBogota ? "Ej: Calle 5 # 4-20, o vereda y finca" : "Ej: Vereda La Balsa, finca El Roble"}
             autoComplete="street-address"
             maxLength={200}
             value={address}
             onChange={(e) => setAddressInfo({ address: e.target.value, city, addressExtra: notes })}
             onBlur={standardize}
           />
-          {(!address.trim() || parseStreet(address)) && (
+          {!outsideBogota && (!address.trim() || parseStreet(address)) && (
             <button type="button" onClick={backToFormat} className="text-xs font-semibold text-ink underline underline-offset-2">
               Usar el formato Calle / Carrera
             </button>
@@ -166,25 +173,31 @@ export default function AddressFields() {
           onFree={() => setFree(true)}
         />
       )}
+      {/* Fuera de Bogotá solo aparecen si ya traen algo: nunca se envía un dato que no se ve. */}
+      {(!outsideBogota || barrio) && (
+        <Field
+          label="Barrio (opcional)"
+          autoComplete="address-level3"
+          maxLength={50}
+          value={barrio}
+          onChange={(e) => setArea({ complement, barrio: e.target.value })}
+        />
+      )}
+      {(!outsideBogota || complement) && (
+        <Field
+          label="Apartamento / Casa (opcional)"
+          placeholder="Ej: Torre 2, apto 301"
+          autoComplete="address-line2"
+          maxLength={75}
+          value={complement}
+          onChange={(e) => setArea({ complement: e.target.value, barrio })}
+        />
+      )}
       <Field
-        label="Barrio (opcional)"
-        autoComplete="address-level3"
-        maxLength={50}
-        value={barrio}
-        onChange={(e) => setArea({ complement, barrio: e.target.value })}
-      />
-      <Field
-        label="Apartamento / Casa (opcional)"
-        placeholder="Ej: Torre 2, apto 301"
-        autoComplete="address-line2"
-        maxLength={75}
-        value={complement}
-        onChange={(e) => setArea({ complement: e.target.value, barrio })}
-      />
-      <Field
-        label="Indicaciones para la entrega (opcional)"
-        placeholder="Ej: dejar en portería"
-        maxLength={60}
+        label={outsideBogota ? "¿Cómo llegar? (opcional)" : "Indicaciones para la entrega (opcional)"}
+        placeholder={outsideBogota ? "Ej: 200 m después de la escuela, portón verde" : "Ej: dejar en portería"}
+        // El servidor guarda 200 caracteres para barrio, apartamento e indicaciones juntos.
+        maxLength={outsideBogota && !barrio && !complement ? 150 : 60}
         value={notes}
         onChange={(e) => setAddressInfo({ address, city, addressExtra: e.target.value })}
       />
