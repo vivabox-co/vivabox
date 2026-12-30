@@ -84,6 +84,17 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
   )
 }
 
+// Raoul escribe a este número : la frase va siempre junto al campo.
+function WhatsappNotice({ optional = false }: { optional?: boolean }) {
+  return (
+    <p className="text-xs text-[#6B6B6B] leading-relaxed">
+      {optional
+        ? "Si nos dejas tu WhatsApp, lo usamos para contarte cómo va tu pedido. Tu email te llega igual."
+        : "Usamos tu WhatsApp para coordinar la entrega y contarte cómo va tu pedido."}
+    </p>
+  )
+}
+
 function TileRadio() {
   return (
     <span className="vb-tile-radio">
@@ -425,6 +436,20 @@ export default function CheckoutStep({ box }: Props) {
     setBuyer({ name: buyerName, email: buyerEmail, phone: buyerPhone, ...patch })
   const setRecipientField = (patch: Partial<{ name: string; phone: string }>) =>
     setRecipientInfo({ name: recipientName, phone: recipientPhone, ...patch })
+  // Facultativo : nunca entra en missingFields. « En mi dirección » tiene el suyo, obligatorio.
+  const optionalWhatsapp = (
+    <>
+      <Field
+        label="Tu WhatsApp (opcional)"
+        type="tel"
+        placeholder="300 123 4567"
+        name="tel" autoComplete="tel"
+        value={buyerPhone}
+        onChange={(e) => setBuyerField({ phone: e.target.value })}
+      />
+      <WhatsappNotice optional />
+    </>
+  )
   const addressFields = (
     <>
       <CityField
@@ -601,6 +626,7 @@ export default function CheckoutStep({ box }: Props) {
                 <p className="text-xs text-[#6B6B6B] leading-relaxed">
                   Te llega apenas se confirme tu pago. Después le pones tu mensaje y se la envías cuando quieras.
                 </p>
+                {optionalWhatsapp}
               </div>
             )}
 
@@ -667,6 +693,7 @@ export default function CheckoutStep({ box }: Props) {
                           onChange={(e) => setBuyerField({ email: e.target.value })}
                         />
                       </div>
+                      <WhatsappNotice />
                       <div className="pt-2"><GroupLabel>Dirección de entrega</GroupLabel></div>
                       {addressFields}
                     </div>
@@ -715,6 +742,7 @@ export default function CheckoutStep({ box }: Props) {
                           onChange={(e) => setBuyerField({ email: e.target.value })}
                         />
                       </div>
+                      {optionalWhatsapp}
                     </div>
                   )}
                 </div>
