@@ -6,6 +6,6 @@
 export type FarZone = "cundinamarca" | "nacional"
 
 export const FAR_DELIVERY_PRICE_COP: Record<FarZone, number | null> = {
-  cundinamarca: null,
+  cundinamarca: 19900,
   nacional: null,
 }

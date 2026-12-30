@@ -178,9 +178,9 @@ describe("/api/checkout/start — pricing is computed on the server", () => {
     expect(await json(await start({ ...order, quantity: 11 }))).toMatchObject({ ok: false, error })
   })
 
-  it("refuses a Cundinamarca town outside both rings", async () => {
-    const res = await json(await start({ ...physical, address: { ...physical.address, city: "Girardot" } }))
-    expect(res).toMatchObject({ ok: false, error: "OUT_OF_ZONE" })
+  it("charges $19.900 for a Cundinamarca town outside both rings", async () => {
+    const res = await json(await start({ ...physical, address: { ...physical.address, city: "Tibirita" } }))
+    expect(res).toMatchObject({ ok: true, pricing: { subtotal: PRICE, delivery: 19900, total: 218900 } })
   })
 
   it("returns the venta id for the payment step", async () => {

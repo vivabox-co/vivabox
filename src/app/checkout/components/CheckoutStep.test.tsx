@@ -619,7 +619,7 @@ describe("<CheckoutStep /> — delivery city", () => {
     const u = user()
     render(<CheckoutStep box={box} />)
     await fillSelf(u, { city: "Medellín" })
-    expect(screen.getByRole("status").textContent).toContain("Por ahora solo enviamos en Bogotá y algunos municipios cercanos.")
+    expect(screen.getByRole("status").textContent).toContain("Por ahora solo enviamos en Bogotá y Cundinamarca.")
     const text = whatsappText()
     expect(text).toContain("2 Vivabox")
     expect(text).toContain("Medellín (Antioquia)")
