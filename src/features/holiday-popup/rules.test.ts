@@ -25,6 +25,7 @@ describe("pop-up de fin de año", () => {
     expect(isPopupPath("/cajas/vivabox")).toBe(true)
     expect(isPopupPath("/checkout/vivabox")).toBe(false)
     expect(isPopupPath("/mensajes/abc")).toBe(false)
+    expect(isPopupPath("/pedido/abc")).toBe(false)
     expect(isPopupPath("/politica-de-datos")).toBe(false)
   })
 })

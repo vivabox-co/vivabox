@@ -92,6 +92,13 @@ describe("success page — paid order", () => {
     expect(screen.queryByText("Te avisaremos con las novedades del envío")).toBeNull()
   })
 
+  it("links to the order page once the server says the box is physical", async () => {
+    answers({ [`/api/checkout/regalos?ventaId=${VENTA}`]: { ok: true, digital: false, links: [] } })
+    storeAfterPayment()
+    render(<SuccessPage />)
+    expect((await screen.findByRole("link", { name: "Seguir mi pedido" })).getAttribute("href")).toBe(`/pedido/${VENTA}`)
+  })
+
   it("completes the order once as a safety net, then empties the cart but keeps its own recap", async () => {
     storeAfterPayment()
     render(<SuccessPage />)
