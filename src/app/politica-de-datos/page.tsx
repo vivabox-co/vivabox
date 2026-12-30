@@ -46,7 +46,8 @@ export default function PoliticaDeDatosPage() {
         <p>
           El responsable del tratamiento de tus datos personales es{" "}
           <strong>Vivabox Colombia SAS</strong>, identificada con{" "}
-          <strong>NIT 902.043.916-8</strong>, domiciliada en Bogotá, Colombia. Puedes
+          <strong>NIT 902.043.916-8</strong>, con domicilio en la
+          Calle 9 # 2-81, Bogotá, Colombia. Puedes
           contactarnos en{" "}
           <a href="mailto:contact@vivabox.com.co">contact@vivabox.com.co</a> o por{" "}
           <a href="https://wa.me/573142590291" target="_blank" rel="noopener noreferrer">
